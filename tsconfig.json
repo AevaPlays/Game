@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     /* Visit https://aka.ms/tsconfig to read more about this file */
-    "target": "es2022",
+    "target": "es2024",
     "jsx": "preserve",
     "module": "ESNext",
     "moduleResolution": "Node",
