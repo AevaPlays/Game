@@ -1,0 +1,32 @@
+// Represents a position of the player in the game world
+export interface Position {
+  x: number;
+  y: number;
+}
+
+export interface Player {
+  id: number;
+  charactername: string;
+  position: Position;
+  score: number;
+  inventory: string[]; // Array of resource types collected
+  isHost: boolean;
+  isConnected: boolean;
+}
+
+export interface PlayerMovement {
+  direction: "up" | "down" | "left" | "right" | null;
+  isMoving: boolean;
+}
+
+// Available character types
+export const AVAILABLE_CHARACTERS = [
+  "Wizard",
+  "Knight",
+  "Archer",
+  "Warrior",
+  "Mage",
+  "Rogue",
+] as const;
+
+export type CharacterType = (typeof AVAILABLE_CHARACTERS)[number];
