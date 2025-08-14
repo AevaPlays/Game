@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
-import { GameEngine, GameStats } from "../classes/GameEngine";
+import { GameStats } from "../classes/GameEngine";
 import { CharacterType } from "../shared/types/PlayerTypes";
+import { GameControllerService } from "../services/GameControllerService";
+import { StatsService } from "../services/StatsService";
 
 interface GameTestComponentProps {
   selectedCharacter?: CharacterType;
@@ -10,7 +12,7 @@ export const GameTestComponent: React.FC<GameTestComponentProps> = ({
   selectedCharacter = "Wizard",
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const gameEngineRef = useRef<GameEngine | null>(null);
+  const gameControllerRef = useRef<GameControllerService>(new GameControllerService());
   const [stats, setStats] = useState<GameStats>({
     fps: 0,
     frameTime: 0,
@@ -21,66 +23,47 @@ export const GameTestComponent: React.FC<GameTestComponentProps> = ({
   useEffect(() => {
     if (!containerRef.current) return;
 
-    // Clean up any previous game engine
-    if (gameEngineRef.current) {
-      gameEngineRef.current.cleanup();
-      gameEngineRef.current = null;
-    }
-
-    // Initialize new game engine
-    const gameEngine = new GameEngine(containerRef.current, {
-      width: 800,
-      height: 600,
-      playerSpeed: 200, // pixels per second
-      targetFPS: 60,
-    });
-
-    gameEngineRef.current = gameEngine;
-
-    // Add player with selected character
-    gameEngine.addPlayer(selectedCharacter);
+    // Initialize game with controller service
+    gameControllerRef.current.initialize(
+      containerRef.current,
+      {
+        width: 800,
+        height: 600,
+        playerSpeed: 200, // pixels per second
+        targetFPS: 60,
+      },
+      selectedCharacter
+    );
 
     return () => {
-      if (gameEngineRef.current) {
-        gameEngineRef.current.cleanup();
-        gameEngineRef.current = null;
-      }
+      gameControllerRef.current.cleanup();
     };
   }, [selectedCharacter]);
 
   useEffect(() => {
-    // Stats update interval
-    const statsInterval = setInterval(() => {
-      if (gameEngineRef.current) {
-        setStats(gameEngineRef.current.getStats());
-      }
-    }, 100);
+    // Start stats updates with service
+    gameControllerRef.current.startStatsUpdates(setStats);
 
-    return () => clearInterval(statsInterval);
+    return () => {
+      gameControllerRef.current.cleanup();
+    };
   }, []);
 
   const handleStart = () => {
-    if (gameEngineRef.current && !isRunning) {
-      gameEngineRef.current.start();
+    if (!isRunning) {
+      gameControllerRef.current.start();
       setIsRunning(true);
     }
   };
 
   const handleStop = () => {
-    if (gameEngineRef.current && isRunning) {
-      gameEngineRef.current.stop();
+    if (isRunning) {
+      gameControllerRef.current.stop();
       setIsRunning(false);
     }
   };
 
-  const getPerformanceStatus = () => {
-    if (stats.fps >= 55) return { color: "#00ff00", status: "Excellent" };
-    if (stats.fps >= 45) return { color: "#ffff00", status: "Good" };
-    if (stats.fps >= 30) return { color: "#ff8800", status: "Fair" };
-    return { color: "#ff0000", status: "Poor" };
-  };
-
-  const performanceStatus = getPerformanceStatus();
+  const performanceStatus = StatsService.getPerformanceStatus(stats.fps);
 
   return (
     <div
