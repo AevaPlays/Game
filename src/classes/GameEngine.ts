@@ -1,6 +1,6 @@
 import { Player, PlayerMovement, CharacterType } from "../shared/types/PlayerTypes";
-import { GridUtils } from "../utils/GridUtils";
 import { PlayerService } from "../services/PlayerService";
+import { GridService } from "../services/GridService";
 
 export interface GameConfig {
   width: number; // game world width
@@ -21,12 +21,7 @@ export class GameEngine {
 
   // Services
   private playerService: PlayerService;
-
-  // Grid system
-  private gridSize: number = 32; // Size of each cell in pixels
-  private gridWidth: number;
-  private gridHeight: number;
-  private grid: Map<string, number> = new Map(); // Track occupied cells: "x,y" -> playerId
+  private gridService: GridService;
 
   // Game state (local references for compatibility)
   private players: Map<number, Player> = new Map();
@@ -48,15 +43,12 @@ export class GameEngine {
       ...config,
     };
 
-    // Calculate grid dimensions
-    this.gridWidth = Math.floor(this.config.width / this.gridSize);
-    this.gridHeight = Math.floor(this.config.height / this.gridSize);
-
     this.setupContainer();
     this.setupInputHandlers();
 
     // Initialize services
-    this.playerService = new PlayerService(this.container, this.gridSize);
+    this.gridService = new GridService(this.config.width, this.config.height, 32);
+    this.playerService = new PlayerService(this.container, 32);
   }
 
   private setupContainer(): void {
@@ -120,15 +112,17 @@ export class GameEngine {
       this.removePlayer(playerId);
     }
 
-    // Start player at center of grid
-    const gridX = Math.floor(this.gridWidth / 2);
-    const gridY = Math.floor(this.gridHeight / 2);
+    // Find a free cell in the center of the grid
+    const { width, height } = this.gridService.getGridDimensions();
+    const preferredX = Math.floor(width / 2);
+    const preferredY = Math.floor(height / 2);
+    const { x: gridX, y: gridY } = this.gridService.findFreeCell(preferredX, preferredY);
 
     // Use PlayerService to create the player
     const player = this.playerService.addPlayer(characterType, playerId, gridX, gridY);
 
     // Mark grid cell as occupied
-    this.grid.set(GridUtils.gridToKey(gridX, gridY), playerId);
+    this.gridService.occupyCell(gridX, gridY, playerId);
 
     // Keep a reference in the local players map for compatibility
     this.players.set(playerId, player);
@@ -143,7 +137,7 @@ export class GameEngine {
     const player = this.players.get(playerId);
     if (player) {
       // Free grid cell
-      this.grid.delete(GridUtils.gridToKey(player.gridPosition.x, player.gridPosition.y));
+      this.gridService.freeCell(player.gridPosition.x, player.gridPosition.y);
     }
 
     // Use PlayerService to remove the player's visual element
@@ -184,47 +178,44 @@ export class GameEngine {
     if (movement.isMoving && movement.direction) {
       // Calculate new grid position based on direction
       const newGridPos = { ...player.gridPosition };
+      const { width, height } = this.gridService.getGridDimensions();
 
       switch (movement.direction) {
         case "up":
           if (newGridPos.y > 0) newGridPos.y--;
           break;
         case "down":
-          if (newGridPos.y < this.gridHeight - 1) newGridPos.y++;
+          if (newGridPos.y < height - 1) newGridPos.y++;
           break;
         case "left":
           if (newGridPos.x > 0) newGridPos.x--;
           break;
         case "right":
-          if (newGridPos.x < this.gridWidth - 1) newGridPos.x++;
+          if (newGridPos.x < width - 1) newGridPos.x++;
           break;
       }
 
-      // Check if the new cell is free
-      const gridKey = GridUtils.gridToKey(newGridPos.x, newGridPos.y);
-      if (this.grid.has(gridKey) && this.grid.get(gridKey) !== player.id) {
-        // Cell is occupied by another entity, don't move
-        return;
+      // Try to move the player on the grid
+      if (
+        this.gridService.moveEntity(
+          player.gridPosition.x,
+          player.gridPosition.y,
+          newGridPos.x,
+          newGridPos.y,
+          playerId
+        )
+      ) {
+        // Use PlayerService to update player position
+        this.playerService.updatePlayerPosition(playerId, newGridPos);
+
+        // Update our local reference
+        const updatedPlayer = this.playerService.getPlayer(playerId);
+        if (updatedPlayer) {
+          this.players.set(playerId, updatedPlayer);
+        }
       }
-
-      // Update grid map - remove from old position
-      this.grid.delete(GridUtils.gridToKey(player.gridPosition.x, player.gridPosition.y));
-
-      // Use PlayerService to update player position
-      this.playerService.updatePlayerPosition(playerId, newGridPos);
-
-      // Update our local reference
-      const updatedPlayer = this.playerService.getPlayer(playerId);
-      if (updatedPlayer) {
-        this.players.set(playerId, updatedPlayer);
-      }
-
-      // Mark new grid cell as occupied
-      this.grid.set(gridKey, player.id);
     }
   }
-
-  // FPS measurement moved to StatsService
 
   private gameLoop = (currentTime: number): void => {
     if (!this.isRunning) return;
@@ -289,6 +280,6 @@ export class GameEngine {
     this.players.clear();
 
     // Clear grid
-    this.grid.clear();
+    this.gridService.clear();
   }
 }
