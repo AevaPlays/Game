@@ -1,6 +1,8 @@
 import { Player, PlayerMovement, CharacterType } from "../shared/types/PlayerTypes";
 import { PlayerService } from "../services/PlayerService";
 import { GridService } from "../services/GridService";
+import { GameLoopService } from "../services/GameLoopService";
+import { InputService } from "../services/InputService";
 
 export interface GameConfig {
   width: number; // game world width
@@ -16,22 +18,16 @@ export interface GameStats {
 export class GameEngine {
   private container: HTMLElement;
   private config: GameConfig;
-  private isRunning: boolean = false;
-  private animationFrameId: number | null = null;
 
   // Services
   private playerService: PlayerService;
   private gridService: GridService;
+  private gameLoopService: GameLoopService;
+  private inputService: InputService;
 
   // Game state (local references for compatibility)
   private players: Map<number, Player> = new Map();
-
-  // Input handling
-  private pressedKeys: Set<string> = new Set();
   private currentPlayerId: number = 1; // For single player MVP
-
-  // Time tracking
-  private lastUpdate: number = performance.now();
 
   constructor(container: HTMLElement, config: Partial<GameConfig> = {}) {
     this.container = container;
@@ -44,11 +40,12 @@ export class GameEngine {
     };
 
     this.setupContainer();
-    this.setupInputHandlers();
 
     // Initialize services
     this.gridService = new GridService(this.config.width, this.config.height, 32);
     this.playerService = new PlayerService(this.container, 32);
+    this.inputService = new InputService(this.container);
+    this.gameLoopService = new GameLoopService(this.updateGame.bind(this), 10);
   }
 
   private setupContainer(): void {
@@ -74,31 +71,7 @@ export class GameEngine {
     );
   }
 
-  private setupInputHandlers(): void {
-    // Keyboard event listeners
-    const handleKeyDown = (e: KeyboardEvent) => {
-      e.preventDefault();
-      this.pressedKeys.add(e.code);
-    };
-
-    const handleKeyUp = (e: KeyboardEvent) => {
-      e.preventDefault();
-      this.pressedKeys.delete(e.code);
-    };
-
-    // Focus container and add listeners
-    this.container.addEventListener("keydown", handleKeyDown);
-    this.container.addEventListener("keyup", handleKeyUp);
-
-    // Cleanup stored for later
-    this.cleanup = () => {
-      this.container.removeEventListener("keydown", handleKeyDown);
-      this.container.removeEventListener("keyup", handleKeyUp);
-      if (this.animationFrameId) {
-        cancelAnimationFrame(this.animationFrameId);
-      }
-    };
-  }
+  // Input handling moved to InputService
 
   public addPlayer(characterType: CharacterType, playerId: number = this.currentPlayerId): Player {
     console.log(
@@ -148,26 +121,19 @@ export class GameEngine {
   }
 
   private getCurrentMovement(): PlayerMovement {
-    let direction: "up" | "down" | "left" | "right" | null = null;
+    // Use the InputService to get the current movement
+    return this.inputService.getCurrentMovement();
+  }
 
-    // Priority system for diagonal movement (last pressed wins)
-    if (this.pressedKeys.has("ArrowUp") || this.pressedKeys.has("KeyW")) {
-      direction = "up";
-    }
-    if (this.pressedKeys.has("ArrowDown") || this.pressedKeys.has("KeyS")) {
-      direction = "down";
-    }
-    if (this.pressedKeys.has("ArrowLeft") || this.pressedKeys.has("KeyA")) {
-      direction = "left";
-    }
-    if (this.pressedKeys.has("ArrowRight") || this.pressedKeys.has("KeyD")) {
-      direction = "right";
-    }
-
-    return {
-      direction,
-      isMoving: direction !== null,
-    };
+  /**
+   * Update game state - called by the game loop service
+   * @param deltaTime Time since last update
+   */
+  private updateGame(deltaTime: number): void {
+    // Update all players
+    this.players.forEach((_, playerId) => {
+      this.updatePlayer(playerId, deltaTime);
+    });
   }
 
   private updatePlayer(playerId: number, _deltaTime: number): void {
@@ -217,43 +183,20 @@ export class GameEngine {
     }
   }
 
-  private gameLoop = (currentTime: number): void => {
-    if (!this.isRunning) return;
-
-    const deltaTime = currentTime - this.lastUpdate;
-    this.lastUpdate = currentTime;
-
-    // Update all players
-    this.players.forEach((_, playerId) => {
-      this.updatePlayer(playerId, deltaTime);
-    });
-
-    // Schedule next frame with a slight delay to limit grid movement frequency
-    // This helps prevent overwhelming input and gives CSS transitions time to complete
-    setTimeout(() => {
-      this.animationFrameId = requestAnimationFrame(this.gameLoop);
-    }, 1000 / 10); // Limit grid movements to about 10 per second
-  };
-
   public start(): void {
-    if (this.isRunning) return;
+    // Focus the input container to capture keyboard input
+    this.inputService.focus();
 
-    this.isRunning = true;
-    this.container.focus(); // Enable keyboard input
-    this.lastUpdate = performance.now();
-
-    // Start the game logic loop
-    this.animationFrameId = requestAnimationFrame(this.gameLoop);
+    // Start the game loop service
+    this.gameLoopService.start();
 
     console.log("GameEngine started");
   }
 
   public stop(): void {
-    this.isRunning = false;
-    if (this.animationFrameId) {
-      cancelAnimationFrame(this.animationFrameId);
-      this.animationFrameId = null;
-    }
+    // Stop the game loop service
+    this.gameLoopService.stop();
+
     console.log("GameEngine stopped");
   }
 
@@ -261,7 +204,7 @@ export class GameEngine {
     // This method remains for compatibility, but FPS tracking is now in StatsService
     return {
       fps: 0,
-      lastUpdate: this.lastUpdate,
+      lastUpdate: this.gameLoopService.getLastUpdateTime(),
     };
   }
 
@@ -273,8 +216,9 @@ export class GameEngine {
   public cleanup(): void {
     this.stop();
 
-    // Use PlayerService to clean up player elements
+    // Clean up all services
     this.playerService.cleanup();
+    this.inputService.cleanup();
 
     // Clear our local references
     this.players.clear();
