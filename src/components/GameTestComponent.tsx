@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
-import { GameStats } from "../classes/GameEngine";
 import { CharacterType } from "../shared/types/PlayerTypes";
 import { GameControllerService } from "../services/GameControllerService";
-import { StatsService } from "../services/StatsService";
+import { StatsService, FpsData } from "../services/StatsService";
 
 interface GameTestComponentProps {
   selectedCharacter?: CharacterType;
@@ -13,7 +12,7 @@ export const GameTestComponent: React.FC<GameTestComponentProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const gameControllerRef = useRef<GameControllerService>(new GameControllerService());
-  const [stats, setStats] = useState<GameStats>({
+  const [stats, setStats] = useState<FpsData>({
     fps: 0,
     lastUpdate: 0,
   });

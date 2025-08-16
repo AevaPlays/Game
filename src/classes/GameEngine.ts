@@ -1,4 +1,5 @@
 import { Player, PlayerMovement, CharacterType } from "../shared/types/PlayerTypes";
+import { GridUtils } from "../utils/GridUtils";
 
 export interface GameConfig {
   width: number; // game world width
@@ -31,13 +32,8 @@ export class GameEngine {
   private pressedKeys: Set<string> = new Set();
   private currentPlayerId: number = 1; // For single player MVP
 
-  // Performance monitoring
-  private stats: GameStats = {
-    fps: 0,
-    lastUpdate: performance.now(),
-  };
-  private frameCount: number = 0;
-  private lastFpsUpdate: number = performance.now();
+  // Time tracking
+  private lastUpdate: number = performance.now();
 
   constructor(container: HTMLElement, config: Partial<GameConfig> = {}) {
     this.container = container;
@@ -123,16 +119,15 @@ export class GameEngine {
     const gridY = Math.floor(this.gridHeight / 2);
 
     // Convert grid position to pixel position (center of cell)
-    const pixelX = gridX * this.gridSize + this.gridSize / 2;
-    const pixelY = gridY * this.gridSize + this.gridSize / 2;
+    const pixelPosition = GridUtils.gridToPixel(gridX, gridY, this.gridSize);
 
     // Mark grid cell as occupied
-    this.grid.set(`${gridX},${gridY}`, playerId);
+    this.grid.set(GridUtils.gridToKey(gridX, gridY), playerId);
 
     const player = {
       id: playerId,
       charactername: characterType,
-      position: { x: pixelX, y: pixelY },
+      position: pixelPosition,
       gridPosition: { x: gridX, y: gridY },
       score: 0,
       inventory: [],
@@ -251,21 +246,18 @@ export class GameEngine {
       }
 
       // Check if the new cell is free
-      const gridKey = `${newGridPos.x},${newGridPos.y}`;
+      const gridKey = GridUtils.gridToKey(newGridPos.x, newGridPos.y);
       if (this.grid.has(gridKey) && this.grid.get(gridKey) !== player.id) {
         // Cell is occupied by another entity, don't move
         return;
       }
 
       // Update grid map - remove from old position
-      this.grid.delete(`${player.gridPosition.x},${player.gridPosition.y}`);
+      this.grid.delete(GridUtils.gridToKey(player.gridPosition.x, player.gridPosition.y));
 
       // Update grid position and calculate new pixel position
       player.gridPosition = newGridPos;
-      player.position = {
-        x: newGridPos.x * this.gridSize + this.gridSize / 2,
-        y: newGridPos.y * this.gridSize + this.gridSize / 2,
-      };
+      player.position = GridUtils.gridToPixel(newGridPos.x, newGridPos.y, this.gridSize);
 
       // Mark new grid cell as occupied
       this.grid.set(gridKey, player.id);
@@ -284,28 +276,13 @@ export class GameEngine {
     }
   }
 
-  // Visual FPS measurement
-  private measureVisualFps = (timestamp: number): void => {
-    // Update stats directly as this runs at browser's natural refresh rate
-    this.frameCount++;
-
-    // Update FPS every second
-    if (timestamp - this.lastFpsUpdate >= 1000) {
-      this.stats.fps = Math.round((this.frameCount * 1000) / (timestamp - this.lastFpsUpdate));
-      this.frameCount = 0;
-      this.lastFpsUpdate = timestamp;
-    }
-
-    // Request next frame (runs at browser's natural refresh rate)
-    if (this.isRunning) {
-      requestAnimationFrame(this.measureVisualFps);
-    }
-  };
+  // FPS measurement moved to StatsService
 
   private gameLoop = (currentTime: number): void => {
     if (!this.isRunning) return;
 
-    const deltaTime = currentTime - this.stats.lastUpdate;
+    const deltaTime = currentTime - this.lastUpdate;
+    this.lastUpdate = currentTime;
 
     // Update all players
     this.players.forEach((_, playerId) => {
@@ -324,14 +301,10 @@ export class GameEngine {
 
     this.isRunning = true;
     this.container.focus(); // Enable keyboard input
-    this.stats.lastUpdate = performance.now();
-    this.lastFpsUpdate = performance.now();
+    this.lastUpdate = performance.now();
 
     // Start the game logic loop
     this.animationFrameId = requestAnimationFrame(this.gameLoop);
-
-    // Start the separate visual FPS measurement
-    requestAnimationFrame(this.measureVisualFps);
 
     console.log("GameEngine started");
   }
@@ -346,7 +319,11 @@ export class GameEngine {
   }
 
   public getStats(): GameStats {
-    return { ...this.stats };
+    // This method remains for compatibility, but FPS tracking is now in StatsService
+    return {
+      fps: 0,
+      lastUpdate: this.lastUpdate,
+    };
   }
 
   public getPlayers(): Player[] {

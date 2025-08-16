@@ -1,11 +1,10 @@
-import { GameEngine, GameConfig, GameStats } from "../classes/GameEngine";
+import { GameEngine, GameConfig } from "../classes/GameEngine";
 import { CharacterType, Player } from "../shared/types/PlayerTypes";
+import { StatsService, FpsData } from "./StatsService";
 
 export class GameControllerService {
   private gameEngine: GameEngine | null = null;
-  private statsUpdateCallback: ((stats: GameStats) => void) | null = null;
-  private statsInterval: number | null = null;
-
+  private statsService: StatsService = new StatsService();
   /**
    * Initialize a new game engine instance
    */
@@ -21,35 +20,31 @@ export class GameControllerService {
     this.gameEngine = new GameEngine(container, config);
     this.gameEngine.addPlayer(characterType);
 
+    // Initialize stats service
+    this.statsService = new StatsService();
+
     return this.gameEngine;
   }
 
   /**
    * Start periodic stats updates with callback
    */
-  startStatsUpdates(callback: (stats: GameStats) => void): void {
-    this.statsUpdateCallback = callback;
+  startStatsUpdates(callback: (stats: FpsData) => void): void {
+    // Set the callback on our stats service
+    this.statsService.setFpsUpdateCallback(callback);
 
-    if (this.statsInterval) {
-      clearInterval(this.statsInterval);
-    }
-
-    this.statsInterval = window.setInterval(() => {
-      if (this.gameEngine && this.statsUpdateCallback) {
-        this.statsUpdateCallback(this.gameEngine.getStats());
-      }
-    }, 100);
+    // Start measuring FPS
+    this.statsService.startMeasuring();
   }
 
   /**
    * Clean up all resources
    */
   cleanup(): void {
-    if (this.statsInterval) {
-      clearInterval(this.statsInterval);
-      this.statsInterval = null;
-    }
+    // Stop measuring FPS
+    this.statsService.stopMeasuring();
 
+    // Clean up game engine
     if (this.gameEngine) {
       this.gameEngine.cleanup();
       this.gameEngine = null;
