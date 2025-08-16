@@ -1,5 +1,6 @@
 import { Player, PlayerMovement, CharacterType } from "../shared/types/PlayerTypes";
 import { GridUtils } from "../utils/GridUtils";
+import { PlayerService } from "../services/PlayerService";
 
 export interface GameConfig {
   width: number; // game world width
@@ -18,15 +19,17 @@ export class GameEngine {
   private isRunning: boolean = false;
   private animationFrameId: number | null = null;
 
+  // Services
+  private playerService: PlayerService;
+
   // Grid system
   private gridSize: number = 32; // Size of each cell in pixels
   private gridWidth: number;
   private gridHeight: number;
   private grid: Map<string, number> = new Map(); // Track occupied cells: "x,y" -> playerId
 
-  // Game state
+  // Game state (local references for compatibility)
   private players: Map<number, Player> = new Map();
-  private playerElements: Map<number, HTMLElement> = new Map();
 
   // Input handling
   private pressedKeys: Set<string> = new Set();
@@ -51,6 +54,9 @@ export class GameEngine {
 
     this.setupContainer();
     this.setupInputHandlers();
+
+    // Initialize services
+    this.playerService = new PlayerService(this.container, this.gridSize);
   }
 
   private setupContainer(): void {
@@ -118,82 +124,33 @@ export class GameEngine {
     const gridX = Math.floor(this.gridWidth / 2);
     const gridY = Math.floor(this.gridHeight / 2);
 
-    // Convert grid position to pixel position (center of cell)
-    const pixelPosition = GridUtils.gridToPixel(gridX, gridY, this.gridSize);
+    // Use PlayerService to create the player
+    const player = this.playerService.addPlayer(characterType, playerId, gridX, gridY);
 
     // Mark grid cell as occupied
     this.grid.set(GridUtils.gridToKey(gridX, gridY), playerId);
 
-    const player: Player = {
-      id: playerId,
-      charactername: characterType,
-      position: pixelPosition,
-      gridPosition: { x: gridX, y: gridY },
-      score: 0,
-      inventory: [],
-      isHost: playerId === 1,
-      isConnected: true,
-    };
-
+    // Keep a reference in the local players map for compatibility
     this.players.set(playerId, player);
-    this.createPlayerElement(player);
 
     console.log(`Player ${playerId} added. Total players:`, this.players.size);
-    console.log(
-      `DOM elements with .game-player:`,
-      this.container.querySelectorAll(".game-player").length
-    );
 
     return player;
   }
 
   public removePlayer(playerId: number): void {
-    const element = this.playerElements.get(playerId);
-    if (element) {
-      element.remove();
+    // Get player before removing to access grid position
+    const player = this.players.get(playerId);
+    if (player) {
+      // Free grid cell
+      this.grid.delete(GridUtils.gridToKey(player.gridPosition.x, player.gridPosition.y));
     }
-    this.playerElements.delete(playerId);
+
+    // Use PlayerService to remove the player's visual element
+    this.playerService.removePlayer(playerId);
+
+    // Remove from local players map
     this.players.delete(playerId);
-  }
-
-  private createPlayerElement(player: Player): void {
-    const element = document.createElement("div");
-    element.className = "game-player";
-    element.style.position = "absolute";
-    element.style.width = "30px";
-    element.style.height = "30px";
-    element.style.borderRadius = "50%";
-    element.style.backgroundColor = this.getPlayerColor(player.charactername as CharacterType);
-    element.style.border = "3px solid #333";
-    // Center the element by subtracting half its size
-    element.style.transform = `translate3d(${player.position.x - 15}px, ${player.position.y - 15}px, 0)`;
-    element.style.transition = "transform 0.2s ease-out"; // Enable CSS transitions for smooth movement
-    element.style.willChange = "transform"; // Optimize for frequent changes
-
-    // Add character indicator
-    element.textContent = player.charactername.charAt(0);
-    element.style.display = "flex";
-    element.style.alignItems = "center";
-    element.style.justifyContent = "center";
-    element.style.fontWeight = "bold";
-    element.style.fontSize = "16px";
-    element.style.color = "white";
-    element.style.textShadow = "1px 1px 2px rgba(0,0,0,0.8)";
-
-    this.container.appendChild(element);
-    this.playerElements.set(player.id, element);
-  }
-
-  private getPlayerColor(characterType: CharacterType): string {
-    const colors = {
-      Wizard: "#8A2BE2",
-      Knight: "#4682B4",
-      Archer: "#228B22",
-      Warrior: "#DC143C",
-      Mage: "#9932CC",
-      Rogue: "#2F4F4F",
-    };
-    return colors[characterType] || "#FF0000";
   }
 
   private getCurrentMovement(): PlayerMovement {
@@ -253,24 +210,17 @@ export class GameEngine {
       // Update grid map - remove from old position
       this.grid.delete(GridUtils.gridToKey(player.gridPosition.x, player.gridPosition.y));
 
-      // Update grid position and calculate new pixel position
-      player.gridPosition = newGridPos;
-      player.position = GridUtils.gridToPixel(newGridPos.x, newGridPos.y, this.gridSize);
+      // Use PlayerService to update player position
+      this.playerService.updatePlayerPosition(playerId, newGridPos);
+
+      // Update our local reference
+      const updatedPlayer = this.playerService.getPlayer(playerId);
+      if (updatedPlayer) {
+        this.players.set(playerId, updatedPlayer);
+      }
 
       // Mark new grid cell as occupied
       this.grid.set(gridKey, player.id);
-
-      // Update the player in the map and update the visual element
-      this.players.set(playerId, player);
-      this.updatePlayerElement(player);
-    }
-  }
-
-  private updatePlayerElement(player: Player): void {
-    const element = this.playerElements.get(player.id);
-    if (element) {
-      // Use transform3d for GPU acceleration, centered positioning
-      element.style.transform = `translate3d(${player.position.x - 15}px, ${player.position.y - 15}px, 0)`;
     }
   }
 
@@ -325,27 +275,18 @@ export class GameEngine {
   }
 
   public getPlayers(): Player[] {
-    return Array.from(this.players.values());
+    // Use PlayerService to get all players
+    return this.playerService.getPlayers();
   }
 
   public cleanup(): void {
     this.stop();
-    // Remove all player elements from DOM
-    this.playerElements.forEach((element) => {
-      if (element.parentNode) {
-        element.parentNode.removeChild(element);
-      }
-    });
-    this.playerElements.clear();
-    this.players.clear();
 
-    // Clear all game-player elements as backup cleanup
-    const existingPlayers = this.container.querySelectorAll(".game-player");
-    existingPlayers.forEach((element) => {
-      if (element.parentNode) {
-        element.parentNode.removeChild(element);
-      }
-    });
+    // Use PlayerService to clean up player elements
+    this.playerService.cleanup();
+
+    // Clear our local references
+    this.players.clear();
 
     // Clear grid
     this.grid.clear();
