@@ -71,8 +71,6 @@ export class GameEngine {
     );
   }
 
-  // Input handling moved to InputService
-
   public addPlayer(characterType: CharacterType, playerId: number = this.currentPlayerId): Player {
     console.log(
       `Adding player ${playerId} (${characterType}). Current players:`,
