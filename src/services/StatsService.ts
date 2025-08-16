@@ -9,13 +9,6 @@ export class StatsService {
   }
 
   /**
-   * Format frame time with fixed precision
-   */
-  static formatFrameTime(stats: GameStats): string {
-    return `${stats.frameTime.toFixed(2)}ms`;
-  }
-
-  /**
    * Get performance status based on FPS
    */
   static getPerformanceStatus(fps: number): { color: string; status: string } {
