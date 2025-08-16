@@ -15,7 +15,6 @@ export const GameTestComponent: React.FC<GameTestComponentProps> = ({
   const gameControllerRef = useRef<GameControllerService>(new GameControllerService());
   const [stats, setStats] = useState<GameStats>({
     fps: 0,
-    frameTime: 0,
     lastUpdate: 0,
   });
   const [isRunning, setIsRunning] = useState(false);
@@ -147,12 +146,6 @@ export const GameTestComponent: React.FC<GameTestComponentProps> = ({
           <div style={{ fontSize: "10px", color: performanceStatus.color }}>
             {performanceStatus.status}
           </div>
-        </div>
-
-        <div>
-          <div style={{ fontSize: "12px", opacity: 0.7 }}>Frame Time</div>
-          <div style={{ fontSize: "18px", fontWeight: "bold" }}>{stats.frameTime.toFixed(1)}ms</div>
-          <div style={{ fontSize: "10px", opacity: 0.7 }}>Target: &lt;16.7ms</div>
         </div>
 
         <div>
