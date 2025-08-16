@@ -1,5 +1,4 @@
-import { Player, Position, PlayerMovement, CharacterType } from "../shared/types/PlayerTypes";
-import { movePlayer, updatePlayerPosition } from "../shared/gameLogic/playerUtils";
+import { Player, PlayerMovement, CharacterType } from "../shared/types/PlayerTypes";
 
 export interface GameConfig {
   width: number; // game world width
@@ -9,16 +8,20 @@ export interface GameConfig {
 }
 
 export interface GameStats {
-  fps: number;
-  frameTime: number;
+  fps: number; // Visual rendering FPS (target: 60+ FPS)
   lastUpdate: number;
 }
-
 export class GameEngine {
   private container: HTMLElement;
   private config: GameConfig;
   private isRunning: boolean = false;
   private animationFrameId: number | null = null;
+
+  // Grid system
+  private gridSize: number = 32; // Size of each cell in pixels
+  private gridWidth: number;
+  private gridHeight: number;
+  private grid: Map<string, number> = new Map(); // Track occupied cells: "x,y" -> playerId
 
   // Game state
   private players: Map<number, Player> = new Map();
@@ -31,7 +34,6 @@ export class GameEngine {
   // Performance monitoring
   private stats: GameStats = {
     fps: 0,
-    frameTime: 0,
     lastUpdate: performance.now(),
   };
   private frameCount: number = 0;
@@ -46,6 +48,10 @@ export class GameEngine {
       playerSpeed: 5,
       ...config,
     };
+
+    // Calculate grid dimensions
+    this.gridWidth = Math.floor(this.config.width / this.gridSize);
+    this.gridHeight = Math.floor(this.config.height / this.gridSize);
 
     this.setupContainer();
     this.setupInputHandlers();
@@ -112,15 +118,27 @@ export class GameEngine {
       this.removePlayer(playerId);
     }
 
-    const player: Player = {
+    // Start player at center of grid
+    const gridX = Math.floor(this.gridWidth / 2);
+    const gridY = Math.floor(this.gridHeight / 2);
+
+    // Convert grid position to pixel position (center of cell)
+    const pixelX = gridX * this.gridSize + this.gridSize / 2;
+    const pixelY = gridY * this.gridSize + this.gridSize / 2;
+
+    // Mark grid cell as occupied
+    this.grid.set(`${gridX},${gridY}`, playerId);
+
+    const player = {
       id: playerId,
       charactername: characterType,
-      position: { x: this.config.width / 2, y: this.config.height / 2 },
+      position: { x: pixelX, y: pixelY },
+      gridPosition: { x: gridX, y: gridY },
       score: 0,
       inventory: [],
       isHost: playerId === 1,
       isConnected: true,
-    };
+    } as Player & { gridPosition: { x: number; y: number } };
 
     this.players.set(playerId, player);
     this.createPlayerElement(player);
@@ -154,7 +172,7 @@ export class GameEngine {
     element.style.border = "3px solid #333";
     // Center the element by subtracting half its size
     element.style.transform = `translate3d(${player.position.x - 15}px, ${player.position.y - 15}px, 0)`;
-    element.style.transition = "none"; // Disable CSS transitions for smooth movement
+    element.style.transition = "transform 0.2s ease-out"; // Enable CSS transitions for smooth movement
     element.style.willChange = "transform"; // Optimize for frequent changes
 
     // Add character indicator
@@ -206,30 +224,55 @@ export class GameEngine {
     };
   }
 
-  private constrainPosition(position: Position): Position {
-    const playerRadius = 15; // Half of player width/height
-    return {
-      x: Math.max(playerRadius, Math.min(this.config.width - playerRadius, position.x)),
-      y: Math.max(playerRadius, Math.min(this.config.height - playerRadius, position.y)),
+  private updatePlayer(playerId: number, _deltaTime: number): void {
+    const player = this.players.get(playerId) as Player & {
+      gridPosition: { x: number; y: number };
     };
-  }
-
-  private updatePlayer(playerId: number, deltaTime: number): void {
-    const player = this.players.get(playerId);
     if (!player) return;
 
     const movement = this.getCurrentMovement();
     if (movement.isMoving && movement.direction) {
-      // Calculate speed based on delta time for consistent movement
-      const speed = this.config.playerSpeed * (deltaTime / 16.67); // Normalize to 60 FPS
-      const updatedPlayer = movePlayer(player, movement.direction, speed);
+      // Calculate new grid position based on direction
+      const newGridPos = { ...player.gridPosition };
 
-      // Apply boundary constraints
-      const constrainedPosition = this.constrainPosition(updatedPlayer.position);
-      const finalPlayer = updatePlayerPosition(updatedPlayer, constrainedPosition);
+      switch (movement.direction) {
+        case "up":
+          if (newGridPos.y > 0) newGridPos.y--;
+          break;
+        case "down":
+          if (newGridPos.y < this.gridHeight - 1) newGridPos.y++;
+          break;
+        case "left":
+          if (newGridPos.x > 0) newGridPos.x--;
+          break;
+        case "right":
+          if (newGridPos.x < this.gridWidth - 1) newGridPos.x++;
+          break;
+      }
 
-      this.players.set(playerId, finalPlayer);
-      this.updatePlayerElement(finalPlayer);
+      // Check if the new cell is free
+      const gridKey = `${newGridPos.x},${newGridPos.y}`;
+      if (this.grid.has(gridKey) && this.grid.get(gridKey) !== player.id) {
+        // Cell is occupied by another entity, don't move
+        return;
+      }
+
+      // Update grid map - remove from old position
+      this.grid.delete(`${player.gridPosition.x},${player.gridPosition.y}`);
+
+      // Update grid position and calculate new pixel position
+      player.gridPosition = newGridPos;
+      player.position = {
+        x: newGridPos.x * this.gridSize + this.gridSize / 2,
+        y: newGridPos.y * this.gridSize + this.gridSize / 2,
+      };
+
+      // Mark new grid cell as occupied
+      this.grid.set(gridKey, player.id);
+
+      // Update the player in the map and update the visual element
+      this.players.set(playerId, player);
+      this.updatePlayerElement(player);
     }
   }
 
@@ -245,8 +288,6 @@ export class GameEngine {
   private measureVisualFps = (timestamp: number): void => {
     // Update stats directly as this runs at browser's natural refresh rate
     this.frameCount++;
-    const deltaTime = currentTime - this.stats.lastUpdate;
-    this.stats.frameTime = deltaTime;
 
     // Update FPS every second
     if (timestamp - this.lastFpsUpdate >= 1000) {
@@ -271,11 +312,11 @@ export class GameEngine {
       this.updatePlayer(playerId, deltaTime);
     });
 
-    // Update performance stats
-    this.updateStats(currentTime);
-
-    // Schedule next frame
-    this.animationFrameId = requestAnimationFrame(this.gameLoop);
+    // Schedule next frame with a slight delay to limit grid movement frequency
+    // This helps prevent overwhelming input and gives CSS transitions time to complete
+    setTimeout(() => {
+      this.animationFrameId = requestAnimationFrame(this.gameLoop);
+    }, 1000 / 10); // Limit grid movements to about 10 per second
   };
 
   public start(): void {
@@ -330,5 +371,8 @@ export class GameEngine {
         element.parentNode.removeChild(element);
       }
     });
+
+    // Clear grid
+    this.grid.clear();
   }
 }
