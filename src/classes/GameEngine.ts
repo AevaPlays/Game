@@ -241,20 +241,25 @@ export class GameEngine {
     }
   }
 
-  private updateStats(currentTime: number): void {
+  // Visual FPS measurement
+  private measureVisualFps = (timestamp: number): void => {
+    // Update stats directly as this runs at browser's natural refresh rate
     this.frameCount++;
     const deltaTime = currentTime - this.stats.lastUpdate;
     this.stats.frameTime = deltaTime;
 
     // Update FPS every second
-    if (currentTime - this.lastFpsUpdate >= 1000) {
-      this.stats.fps = Math.round((this.frameCount * 1000) / (currentTime - this.lastFpsUpdate));
+    if (timestamp - this.lastFpsUpdate >= 1000) {
+      this.stats.fps = Math.round((this.frameCount * 1000) / (timestamp - this.lastFpsUpdate));
       this.frameCount = 0;
-      this.lastFpsUpdate = currentTime;
+      this.lastFpsUpdate = timestamp;
     }
 
-    this.stats.lastUpdate = currentTime;
-  }
+    // Request next frame (runs at browser's natural refresh rate)
+    if (this.isRunning) {
+      requestAnimationFrame(this.measureVisualFps);
+    }
+  };
 
   private gameLoop = (currentTime: number): void => {
     if (!this.isRunning) return;
@@ -280,7 +285,12 @@ export class GameEngine {
     this.container.focus(); // Enable keyboard input
     this.stats.lastUpdate = performance.now();
     this.lastFpsUpdate = performance.now();
+
+    // Start the game logic loop
     this.animationFrameId = requestAnimationFrame(this.gameLoop);
+
+    // Start the separate visual FPS measurement
+    requestAnimationFrame(this.measureVisualFps);
 
     console.log("GameEngine started");
   }
