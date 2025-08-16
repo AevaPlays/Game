@@ -124,7 +124,7 @@ export class GameEngine {
     // Mark grid cell as occupied
     this.grid.set(GridUtils.gridToKey(gridX, gridY), playerId);
 
-    const player = {
+    const player: Player = {
       id: playerId,
       charactername: characterType,
       position: pixelPosition,
@@ -133,7 +133,7 @@ export class GameEngine {
       inventory: [],
       isHost: playerId === 1,
       isConnected: true,
-    } as Player & { gridPosition: { x: number; y: number } };
+    };
 
     this.players.set(playerId, player);
     this.createPlayerElement(player);
@@ -220,9 +220,7 @@ export class GameEngine {
   }
 
   private updatePlayer(playerId: number, _deltaTime: number): void {
-    const player = this.players.get(playerId) as Player & {
-      gridPosition: { x: number; y: number };
-    };
+    const player = this.players.get(playerId);
     if (!player) return;
 
     const movement = this.getCurrentMovement();

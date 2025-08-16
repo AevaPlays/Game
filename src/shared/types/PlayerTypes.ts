@@ -8,6 +8,7 @@ export interface Player {
   id: number;
   charactername: string;
   position: Position;
+  gridPosition: Position; // Grid coordinates (x,y)
   score: number;
   inventory: string[]; // Array of resource types collected
   isHost: boolean;
