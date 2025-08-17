@@ -1,3 +1,5 @@
+import { ResourceType } from "./ResourceTypes";
+
 // Represents a position of the player in the game world
 export interface Position {
   x: number;
@@ -10,7 +12,7 @@ export interface Player {
   position: Position;
   gridPosition: Position; // Grid coordinates (x,y)
   score: number;
-  inventory: string[]; // Array of resource types collected
+  inventory: ResourceType[]; // Array of resource types collected
   isHost: boolean;
   isConnected: boolean;
 }
