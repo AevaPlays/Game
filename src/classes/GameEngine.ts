@@ -128,6 +128,13 @@ export class GameEngine {
    * @param deltaTime Time since last update
    */
   private updateGame(deltaTime: number): void {
+    /* TEMPORARY TEST: Create artificial load to test FPS counter
+    const iterations = 2000000; 
+    let _temp = 0;
+    for (let i = 0; i < iterations; i++) {
+      _temp += Math.sin(i) * Math.cos(i);
+    } */
+
     // Update all players
     this.players.forEach((_, playerId) => {
       this.updatePlayer(playerId, deltaTime);
