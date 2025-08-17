@@ -1,5 +1,7 @@
 import { Player, CharacterType } from "../shared/types/PlayerTypes";
+import { ResourceType } from "../shared/types/ResourceTypes";
 import { GridUtils } from "../utils/GridUtils";
+import { addResourceToPlayer } from "../shared/gameLogic/playerUtils";
 
 /**
  * PlayerService handles player creation, management, and rendering
@@ -180,6 +182,30 @@ export class PlayerService {
    */
   public getPlayer(playerId: number): Player | undefined {
     return this.players.get(playerId);
+  }
+
+  /**
+   * Add a resource to a player's inventory and update their score
+   * @param playerId The ID of the player
+   * @param resourceType The type of resource to add
+   * @param resourceValue The value of the resource
+   * @returns The updated player object or undefined if player not found
+   */
+  public addResourceToPlayer(
+    playerId: number,
+    resourceType: ResourceType,
+    resourceValue: number
+  ): Player | undefined {
+    const player = this.players.get(playerId);
+    if (!player) return undefined;
+
+    // Use the utility function to update player data
+    const updatedPlayer = addResourceToPlayer(player, resourceType, resourceValue);
+
+    // Update the stored player
+    this.players.set(playerId, updatedPlayer);
+
+    return updatedPlayer;
   }
 
   /**
