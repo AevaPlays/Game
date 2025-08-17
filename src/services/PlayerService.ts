@@ -1,7 +1,7 @@
 import { Player, CharacterType } from "../shared/types/PlayerTypes";
 import { ResourceType } from "../shared/types/ResourceTypes";
 import { GridUtils } from "../utils/GridUtils";
-import { addResourceToPlayer } from "../shared/gameLogic/playerUtils";
+import { addResourceToPlayer, getInventorySummary } from "../shared/gameLogic/playerUtils";
 
 /**
  * PlayerService handles player creation, management, and rendering
@@ -206,6 +206,18 @@ export class PlayerService {
     this.players.set(playerId, updatedPlayer);
 
     return updatedPlayer;
+  }
+
+  /**
+   * Get inventory summary for a player (useful for UI display)
+   * @param playerId The ID of the player
+   * @returns Array of inventory items with counts and configs
+   */
+  public getPlayerInventorySummary(playerId: number) {
+    const player = this.players.get(playerId);
+    if (!player) return [];
+
+    return getInventorySummary(player);
   }
 
   /**

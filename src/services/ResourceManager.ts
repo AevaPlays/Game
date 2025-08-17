@@ -79,16 +79,31 @@ export class ResourceManager {
 
   private collectResourceForPlayer(playerId: number, resourceId: number): void {
     const resource = this.resourceService.getResource(resourceId);
-
     if (!resource) return;
 
-    // TODO: Add inventory/score updates when UI is ready
-    this.resourceService.removeResource(resourceId);
-
-    console.log(
-      `Player ${playerId} collected ${resource.resourceType} for ${resource.value} points!`
+    // Update player inventory and score using PlayerService
+    const updatedPlayer = this.playerService.addResourceToPlayer(
+      playerId,
+      resource.resourceType,
+      resource.value
     );
-    // TODO: Add sound effect, visual feedback, score update
+
+    if (updatedPlayer) {
+      // Remove the resource from map
+      this.resourceService.removeResource(resourceId);
+
+      // Get inventory summary for detailed logging
+      const inventorySummary = this.playerService.getPlayerInventorySummary(playerId);
+      const inventoryString = inventorySummary
+        .map((item) => `${item.config.symbol} ${item.config.name}: ${item.count}`)
+        .join(", ");
+
+      console.log(
+        `Player ${playerId} collected ${resource.resourceType} for ${resource.value} points!`
+      );
+      console.log(`Total score: ${updatedPlayer.score}`);
+      console.log(`Inventory: ${inventoryString || "Empty"}`);
+    }
   }
 
   updateConfig(config: Partial<ResourceManagerConfig>): void {
