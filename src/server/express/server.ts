@@ -3,16 +3,26 @@ dotenv.config();
 import { createServer } from "http";
 import app from "./restApi.ts";
 import { commonExample } from "@/utils/utils.ts";
-// import { createWebSocketServer } from "path/to/websocket";
+import { createWebSocketServer, setIO } from "../websocket/wsServer";
+import { GameControllerService } from "../../services/GameControllerService";
+import { registerGameSocketEvents } from "../websocket/gameSocketEvents";
 
 commonExample();
 
-const server = createServer();
+// Create HTTP server
+const server = createServer(app);
 
-server.on("request", app);
-// createWebSocketServer(server);
+// Initialize WebSocket server
+const io = createWebSocketServer(server);
+setIO(io);
 
-// hard-coded port for simplicity until more flexibility needed
+// Initialize game controller
+const gameController = new GameControllerService();
+
+// Wire socket events
+registerGameSocketEvents(io, gameController);
+
 server.listen(9001, () => {
   console.log(`API v1 (re)started`);
+  console.log(`WebSocket server running on port 9001`);
 });
