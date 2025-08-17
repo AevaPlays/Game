@@ -3,6 +3,8 @@ import { PlayerService } from "../services/PlayerService";
 import { GridService } from "../services/GridService";
 import { GameLoopService } from "../services/GameLoopService";
 import { InputService } from "../services/InputService";
+import { ResourceService } from "../services/ResourceService";
+import { ResourceManager } from "../services/ResourceManager";
 
 export interface GameConfig {
   width: number; // game world width
@@ -24,6 +26,8 @@ export class GameEngine {
   private gridService: GridService;
   private gameLoopService: GameLoopService;
   private inputService: InputService;
+  private resourceService: ResourceService;
+  private resourceManager: ResourceManager;
 
   // Game state (local references for compatibility)
   private players: Map<number, Player> = new Map();
@@ -46,6 +50,16 @@ export class GameEngine {
     this.playerService = new PlayerService(this.container, 32);
     this.inputService = new InputService(this.container);
     this.gameLoopService = new GameLoopService(this.updateGame.bind(this), 10);
+    this.resourceService = new ResourceService(this.container, 32);
+    this.resourceManager = new ResourceManager(
+      this.resourceService,
+      this.gridService,
+      this.playerService,
+      {
+        spawnInterval: 3000,
+        maxResourcesOnMap: 8
+      }
+    );
   }
 
   private setupContainer(): void {
@@ -139,6 +153,9 @@ export class GameEngine {
     this.players.forEach((_, playerId) => {
       this.updatePlayer(playerId, deltaTime);
     });
+
+    // Handle all resource logic
+    this.resourceManager.update(this.players);
   }
 
   private updatePlayer(playerId: number, _deltaTime: number): void {
