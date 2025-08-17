@@ -57,7 +57,7 @@ export class ResourceManager {
       const y = Math.floor(Math.random() * height);
 
       if (
-        !this.gridService.isCellOccupied(x, y) &&
+        this.gridService.isCellFree(x, y) &&
         !this.resourceService.hasResourceAtPosition({ x, y })
       ) {
         const resourceType = getRandomResourceType();
@@ -81,7 +81,6 @@ export class ResourceManager {
     const resource = this.resourceService.getResource(resourceId);
 
     if (!resource) return;
-
 
     // TODO: Add inventory/score updates when UI is ready
     this.resourceService.removeResource(resourceId);
