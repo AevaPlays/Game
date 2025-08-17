@@ -1,4 +1,5 @@
 import { Player, Position } from "../types/PlayerTypes";
+import { ResourceType } from "../types/ResourceTypes";
 
 /** Functions that a player can perform */
 
@@ -25,18 +26,32 @@ export function movePlayer(
   return { ...player, position: newPosition };
 }
 
-export function collectResource(player: Player, resourceType: string, points: number): Player {
+/**
+ * Adds a resource to player's inventory and updates score
+ */
+export function addResourceToPlayer(
+  player: Player, 
+  resourceType: ResourceType, 
+  resourceValue: number
+): Player {
   return {
     ...player,
     inventory: [...player.inventory, resourceType],
-    score: player.score + points,
+    score: player.score + resourceValue,
   };
 }
-
 export function updatePlayerPosition(player: Player, newPosition: Position): Player {
   return { ...player, position: { ...newPosition } };
 }
 
 export function setPlayerConnection(player: Player, isConnected: boolean): Player {
   return { ...player, isConnected };
+}
+
+
+/**
+ * Gets count of specific resource type in player's inventory
+ */
+export function getResourceCount(player: Player, resourceType: ResourceType): number {
+  return player.inventory.filter(item => item === resourceType).length;
 }
