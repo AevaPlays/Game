@@ -39,7 +39,7 @@ export class GameLoopService {
       cancelAnimationFrame(this.animationFrameId);
       this.animationFrameId = null;
     }
-    console.log("GameLoop stopped");
+    console.log("GameLoop paused");
   }
 
   /**
