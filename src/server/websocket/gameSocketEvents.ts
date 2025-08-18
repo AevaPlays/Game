@@ -31,6 +31,38 @@ export function registerGameSocketEvents(io: Server, controller: GameControllerS
       });
     });
 
+    // Handle player input from clients
+    socket.on("player_input", (data) => {
+      const { playerId, direction, isMoving } = data;
+      console.log(`Player input from ${socket.id}:`, { playerId, direction, isMoving });
+
+      // Update the server-side game state
+      controller.setRemotePlayerInput(playerId, direction, isMoving);
+
+      // Broadcast the input to all other clients
+      socket.broadcast.emit("remote_player_input", {
+        playerId,
+        direction,
+        isMoving,
+        socketId: socket.id,
+      });
+    });
+
+    // Handle player movement updates
+    socket.on("player_moved", (data) => {
+      const { playerId, x, y, direction } = data;
+      console.log(`Player moved from ${socket.id}:`, { playerId, x, y, direction });
+
+      // Broadcast the movement to all other clients
+      socket.broadcast.emit("remote_player_moved", {
+        playerId,
+        x,
+        y,
+        direction,
+        socketId: socket.id,
+      });
+    });
+
     socket.on("disconnect", () => {
       console.log("WS disconnected:", socket.id);
     });

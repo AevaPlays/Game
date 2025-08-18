@@ -1,4 +1,4 @@
-import { Player, PlayerMovement, CharacterType } from "../shared/types/PlayerTypes";
+import { Player, CharacterType } from "../shared/types/PlayerTypes";
 import { PlayerService } from "../services/PlayerService";
 import { GridService } from "../services/GridService";
 import { GameLoopService } from "../services/GameLoopService";
@@ -33,7 +33,11 @@ export class GameEngine {
   private players: Map<number, Player> = new Map();
   private currentPlayerId: number = 1; // For single player MVP
 
-  constructor(container: HTMLElement, config: Partial<GameConfig> = {}) {
+  constructor(
+    container: HTMLElement,
+    config: Partial<GameConfig> = {},
+    onInputChange?: (playerId: number, direction: string | null, isMoving: boolean) => void
+  ) {
     this.container = container;
     this.config = {
       width: 800,
@@ -48,7 +52,7 @@ export class GameEngine {
     // Initialize services
     this.gridService = new GridService(this.config.width, this.config.height, 32);
     this.playerService = new PlayerService(this.container, 32);
-    this.inputService = new InputService(this.container);
+    this.inputService = new InputService(this.container, onInputChange);
     this.gameLoopService = new GameLoopService(this.updateGame.bind(this), 10);
     this.resourceService = new ResourceService(this.container, 32);
     this.resourceManager = new ResourceManager(
@@ -57,7 +61,7 @@ export class GameEngine {
       this.playerService,
       {
         spawnInterval: 3000,
-        maxResourcesOnMap: 8
+        maxResourcesOnMap: 8,
       }
     );
   }
@@ -132,11 +136,6 @@ export class GameEngine {
     this.players.delete(playerId);
   }
 
-  private getCurrentMovement(): PlayerMovement {
-    // Use the InputService to get the current movement
-    return this.inputService.getCurrentMovement();
-  }
-
   /**
    * Update game state - called by the game loop service
    * @param deltaTime Time since last update
@@ -162,7 +161,8 @@ export class GameEngine {
     const player = this.players.get(playerId);
     if (!player) return;
 
-    const movement = this.getCurrentMovement();
+    // Get movement for this specific player
+    const movement = this.inputService.getPlayerMovement(playerId);
     if (movement.isMoving && movement.direction) {
       // Calculate new grid position based on direction
       const newGridPos = { ...player.gridPosition };
@@ -219,7 +219,7 @@ export class GameEngine {
     // Stop the game loop service
     this.gameLoopService.stop();
 
-    console.log("GameEngine stopped");
+    console.log("GameEngine paused");
   }
 
   public getStats(): GameStats {
@@ -233,6 +233,19 @@ export class GameEngine {
   public getPlayers(): Player[] {
     // Use PlayerService to get all players
     return this.playerService.getPlayers();
+  }
+
+  /**
+   * Set remote player input (from network)
+   * @param playerId The player ID to set input for
+   * @param direction The movement direction
+   * @param isMoving Whether the player is moving
+   */
+  public setRemotePlayerInput(playerId: number, direction: string | null, isMoving: boolean): void {
+    this.inputService.setRemotePlayerMovement(playerId, {
+      direction: direction as "up" | "down" | "left" | "right" | null,
+      isMoving,
+    });
   }
 
   public cleanup(): void {

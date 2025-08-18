@@ -1,15 +1,25 @@
 import { GameEngine, GameConfig } from "../classes/GameEngine";
 import { CharacterType, Player } from "../shared/types/PlayerTypes";
 import { StatsService, FpsData } from "./StatsService";
+import { Socket } from "socket.io-client";
 
 export class GameControllerService {
   private gameEngine: GameEngine | null = null;
   private statsService: StatsService = new StatsService();
   private isServer: boolean;
+  private socket: Socket | null = null;
 
   constructor() {
     // Detect if running on server (Node.js) vs client (browser)
     this.isServer = typeof window === "undefined" && typeof document === "undefined";
+  }
+
+  /**
+   * Set the socket reference for network communication
+   * @param socket The socket.io client instance
+   */
+  setSocket(socket: Socket): void {
+    this.socket = socket;
   }
 
   /**
@@ -33,8 +43,15 @@ export class GameControllerService {
       return null;
     }
 
-    // Create new engine (client-side only)
-    this.gameEngine = new GameEngine(container, config);
+    // Create input change callback for WebSocket events
+    const onInputChange = (playerId: number, direction: string | null, isMoving: boolean) => {
+      if (this.socket) {
+        this.socket.emit("player_input", { playerId, direction, isMoving });
+      }
+    };
+
+    // Create new engine (client-side only) with input callback
+    this.gameEngine = new GameEngine(container, config, onInputChange);
     this.gameEngine.addPlayer(characterType);
 
     // Initialize stats service
@@ -126,5 +143,17 @@ export class GameControllerService {
    */
   isServerMode(): boolean {
     return this.isServer;
+  }
+
+  /**
+   * Set remote player input (for network coordination)
+   * @param playerId The player ID to set input for
+   * @param direction The movement direction
+   * @param isMoving Whether the player is moving
+   */
+  setRemotePlayerInput(playerId: number, direction: string | null, isMoving: boolean): void {
+    if (this.gameEngine) {
+      this.gameEngine.setRemotePlayerInput(playerId, direction, isMoving);
+    }
   }
 }

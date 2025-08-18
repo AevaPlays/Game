@@ -66,6 +66,9 @@ export const GameTestComponent: React.FC<GameTestComponentProps> = ({
     socket.on("connect", () => {
       setIsConnected(true);
       console.log("Connected to WebSocket server");
+
+      // Set socket reference in game controller
+      gameControllerRef.current.setSocket(socket);
     });
 
     socket.on("connect_error", (error) => {
@@ -85,6 +88,25 @@ export const GameTestComponent: React.FC<GameTestComponentProps> = ({
         gameControllerRef.current.start();
         setIsRunning(true);
       }
+    });
+
+    // Handle remote player input
+    socket.on("remote_player_input", (data) => {
+      const { playerId, direction, isMoving } = data;
+      console.log("Remote player input received:", { playerId, direction, isMoving });
+
+      // Update the local game state with remote player input
+      if (gameControllerRef.current) {
+        gameControllerRef.current.setRemotePlayerInput(playerId, direction, isMoving);
+      }
+    });
+
+    // Handle remote player movement
+    socket.on("remote_player_moved", (data) => {
+      const { playerId, x, y, direction } = data;
+      console.log("Remote player moved:", { playerId, x, y, direction });
+
+      // Future: Could be used for position synchronization if needed
     });
 
     // Clean up connection on unmount
@@ -180,7 +202,7 @@ export const GameTestComponent: React.FC<GameTestComponentProps> = ({
             cursor: !isRunning ? "not-allowed" : "pointer",
           }}
         >
-          ⏹️ Stop
+          ⏹️ Pause
         </button>
       </div>
 
