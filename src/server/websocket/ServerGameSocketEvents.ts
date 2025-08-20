@@ -37,18 +37,6 @@ export function registerServerGameSocketEvents(io: Server): void {
   io.on("connection", (socket: Socket) => {
     console.log("WS connected:", socket.id);
 
-    // Start resource spawning loop after first connection
-    if (!resourceSpawnLoopStarted) {
-      resourceSpawnInterval = setInterval(() => {
-        const activeResources = resourceLogicService.getActiveResources();
-        if (activeResources.length < 8) {
-          resourceManager.update(); // ResourceManager handles spawning new resources
-          io.emit("resources_updated", { resources: resourceLogicService.getActiveResources() });
-        }
-      }, 4000);
-      resourceSpawnLoopStarted = true;
-    }
-
     socket.on("game_start", (data) => {
       console.log("game_start received:", data);
 
@@ -70,6 +58,20 @@ export function registerServerGameSocketEvents(io: Server): void {
         gameStarted = true;
         console.log("[Server] Game started, total players:", playerLogicService.getPlayerCount());
         emitResourceState();
+
+        // Start resource spawning loop only after game started
+        if (!resourceSpawnLoopStarted) {
+          resourceSpawnInterval = setInterval(() => {
+            const activeResources = resourceLogicService.getActiveResources();
+            if (activeResources.length < 8) {
+              resourceManager.update(); // ResourceManager handles spawning new resources
+              io.emit("resources_updated", {
+                resources: resourceLogicService.getActiveResources(),
+              });
+            }
+          }, 4000);
+          resourceSpawnLoopStarted = true;
+        }
 
         if (!gameLoopService) {
           gameLoopService = new GameLoopService((_deltaTime: number) => {
