@@ -5,12 +5,7 @@ import { ResourceRenderingService } from "../services/ResourceRenderingService";
 
 const SERVER_URL = "http://localhost:9001";
 export class ClientGameSocketEvents {
-  /**
-   * Emit game_stopped event to server
-   */
-  public emitGameStopped(): void {
-    this.socket.emit("game_stopped", {});
-  }
+
   /**
    * Emit game_start event to server with characterType only
    */
@@ -33,6 +28,13 @@ export class ClientGameSocketEvents {
     this.socket = io(SERVER_URL);
 
     this.registerEvents();
+  }
+
+    /**
+   * Emit game_stopped event to server
+   */
+  public emitGameStopped(data: { characterType: string }): void {
+    this.socket.emit("game_stopped", data);
   }
   /**
    * Expose socket connection events for React component

@@ -92,9 +92,11 @@ export const GameTestComponent: React.FC = () => {
   };
 
   const handleStop = () => {
-    if (isRunning) {
+    if (isRunning  && clientSocketRef.current && selectedCharacter) {
       // Emit game_stopped event to server
-      clientSocketRef.current?.emitGameStopped();
+      clientSocketRef.current?.emitGameStopped({
+        characterType: selectedCharacter,
+      });
       // Cleanup all services
       playerRenderingServiceRef.current?.cleanup();
       resourceRenderingServiceRef.current?.cleanup?.();

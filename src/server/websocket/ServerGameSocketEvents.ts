@@ -150,7 +150,7 @@ export function registerServerGameSocketEvents(io: Server): void {
 
     // Handle game_stopped event from client
     socket.on("game_stopped", (data) => {
-      console.log("game_stopped received from:", data?.playerId);
+      console.log("game_stopped received from:", data);
       // Stop the game loop if running
       if (gameLoopService) {
         gameLoopService.stop();
