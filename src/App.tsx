@@ -1,32 +1,9 @@
-import React, { useState } from "react";
-import { GameTestComponent } from "./components/GameTestComponent";
-import { MenuContainer } from "./components/Menu";
+import { Suspense, JSX } from "react";
+import { useRoutes } from "react-router-dom";
+import routes from "~react-pages";
 
-const App: React.FC = () => {
-  const [gameStarted, setGameStarted] = useState(false);
-  const [selectedCharacter, setSelectedCharacter] = useState<string | undefined>();
-  const [mode, setMode] = useState<"host" | "join" | undefined>();
-  const [roomCode, setRoomCode] = useState<string | undefined>();
-
-  const handleStart = (character: string, mode: "host" | "join", roomCode?: string) => {
-    setSelectedCharacter(character);
-    setMode(mode);
-    setRoomCode(roomCode);
-    setGameStarted(true);
-  };
-
-  return (
-    <>
-      {!gameStarted && <MenuContainer onStart={handleStart} />}
-      {gameStarted && (
-        <GameTestComponent
-          selectedCharacter={selectedCharacter as any}
-          mode={mode}
-          roomCode={roomCode}
-        />
-      )}
-    </>
-  );
-};
+function App(): JSX.Element {
+  return <Suspense fallback={<p>Loading...</p>}>{useRoutes(routes)}</Suspense>;
+}
 
 export default App;

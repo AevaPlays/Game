@@ -1,23 +1,18 @@
 import React, { useEffect, useRef, useState } from "react";
 import { setupGameContainer } from "../frontend/utils/setupGameContainer";
-import { CharacterType, AVAILABLE_CHARACTERS } from "../shared/types/PlayerTypes";
 import { PlayerRenderingService } from "../frontend/services/PlayerRenderingService";
 import { ClientGameSocketEvents } from "../frontend/websocket/ClientGameSocketEvents";
 import { StatsService, FpsData } from "../frontend/services/StatsService";
 import { ResourceRenderingService } from "@/frontend/services/ResourceRenderingService";
 import { InputService } from "@/frontend/services/InputService";
 import { InventoryRenderingService } from "@/frontend/services/InventoryRenderingService";
+import { MenuContainer } from "./Menu";
 
-interface GameTestComponentProps {
-  selectedCharacter?: CharacterType;
-}
-
-export const GameTestComponent: React.FC<GameTestComponentProps> = ({
-  selectedCharacter = "Wizard",
-}) => {
-  const [characterToUse, setCharacterToUse] = useState<CharacterType>(selectedCharacter);
-  const [isSelectingCharacter, setIsSelectingCharacter] = useState<boolean>(true);
-
+export const GameTestComponent: React.FC = () => {
+  const [selectedCharacter, setSelectedCharacter] = useState<string | null>(null);
+  const [isMenuOpen, setIsMenuOpen] = useState(true);
+  const [isRunning, setIsRunning] = useState(false);
+  const [isConnected, setIsConnected] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRenderingServiceRef = useRef<PlayerRenderingService | null>(null);
   const resourceRenderingServiceRef = useRef<ResourceRenderingService | null>(null);
@@ -26,12 +21,9 @@ export const GameTestComponent: React.FC<GameTestComponentProps> = ({
   const inputServiceRef = useRef<InputService | null>(null);
   const [stats, setStats] = useState<FpsData>({ fps: 0, lastUpdate: 0 });
   const statsServiceRef = useRef<StatsService | null>(null);
-  const [isRunning, setIsRunning] = useState(false);
-  const [isConnected, setIsConnected] = useState(false);
-  // playerId is now managed by the server via socket mapping
 
   useEffect(() => {
-    if (isSelectingCharacter || !containerRef.current) return;
+    if (isMenuOpen || !containerRef.current || !selectedCharacter) return;
 
     // Setup container before rendering services
     setupGameContainer(containerRef.current, { width: 800, height: 600 });
@@ -79,26 +71,23 @@ export const GameTestComponent: React.FC<GameTestComponentProps> = ({
       clientSocketRef.current?.disconnect();
       statsServiceRef.current?.stopMeasuring();
     };
-  }, [isSelectingCharacter]);
+  }, [isMenuOpen, selectedCharacter]);
 
-  // Handler for selecting a character
-  const handleCharacterSelect = (character: CharacterType) => {
-    setCharacterToUse(character);
-  };
-
-  // Handler for finishing character selection and starting the game
-  const handleStartWithCharacter = () => {
-    setIsSelectingCharacter(false);
+  // Handler for starting the game from the menu
+  const handleMenuStart = (
+    character: string,
+  ) => {
+    setSelectedCharacter(character);
+    setIsMenuOpen(false);
   };
 
   const handleStart = () => {
-    if (!isRunning && clientSocketRef.current) {
-      // Emit game_start event with selected character only
+    if (!isRunning && clientSocketRef.current && selectedCharacter) {
       clientSocketRef.current.emitGameStart({
-        characterType: characterToUse,
+        characterType: selectedCharacter,
       });
       setIsRunning(true);
-      console.log("Sent game_start event to server");
+      console.log("Sent game_start event to server", { selectedCharacter });
     }
   };
 
@@ -117,67 +106,9 @@ export const GameTestComponent: React.FC<GameTestComponentProps> = ({
 
   const performanceStatus = StatsService.getPerformanceStatus(stats.fps);
 
-  // Render different UI based on phase
-  if (isSelectingCharacter) {
-    return (
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          gap: "20px",
-          padding: "20px",
-          backgroundColor: "#1a1a1a",
-          minHeight: "100vh",
-          color: "white",
-        }}
-      >
-        <h1>🎮 Select Your Character</h1>
-        <div
-          style={{
-            display: "flex",
-            gap: "20px",
-            marginTop: "20px",
-            flexWrap: "wrap",
-            justifyContent: "center",
-          }}
-        >
-          {AVAILABLE_CHARACTERS.map((char) => (
-            <div
-              key={char}
-              onClick={() => handleCharacterSelect(char)}
-              style={{
-                padding: "20px",
-                border: char === characterToUse ? "3px solid gold" : "1px solid #444",
-                borderRadius: "8px",
-                cursor: "pointer",
-                backgroundColor: char === characterToUse ? "#333" : "#222",
-                textAlign: "center",
-                minWidth: "100px",
-              }}
-            >
-              <div style={{ fontSize: "24px", marginBottom: "10px" }}>{char.charAt(0)}</div>
-              <div>{char}</div>
-            </div>
-          ))}
-        </div>
-        <button
-          onClick={handleStartWithCharacter}
-          style={{
-            marginTop: "30px",
-            padding: "15px 30px",
-            backgroundColor: "#00aa00",
-            color: "white",
-            border: "none",
-            borderRadius: "5px",
-            cursor: "pointer",
-            fontSize: "18px",
-          }}
-        >
-          Start with {characterToUse}
-        </button>
-      </div>
-    );
+  // Render menu or game UI based on state
+  if (isMenuOpen) {
+    return <MenuContainer onStart={handleMenuStart} />;
   }
 
   // Game UI
@@ -205,15 +136,9 @@ export const GameTestComponent: React.FC<GameTestComponentProps> = ({
           marginBottom: "10px",
         }}
       >
-        {isConnected ? "🟢 Connected" : "🔴 Disconnected"} - {characterToUse}
+        {isConnected ? "🟢 Connected" : "🔴 Disconnected"} - {selectedCharacter}
       </div>
-      <div
-        style={{
-          display: "flex",
-          gap: "10px",
-          alignItems: "center",
-        }}
-      >
+      <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
         <button
           onClick={handleStart}
           disabled={isRunning}
@@ -273,8 +198,8 @@ export const GameTestComponent: React.FC<GameTestComponentProps> = ({
         </div>
         <div>
           <div style={{ fontSize: "12px", opacity: 0.7 }}>Character</div>
-          <div style={{ fontSize: "18px", fontWeight: "bold" }}>{characterToUse}</div>
-          <div style={{ fontSize: "10px", opacity: 0.7 }}>{characterToUse.charAt(0)}</div>
+          <div style={{ fontSize: "18px", fontWeight: "bold" }}>{selectedCharacter}</div>
+          <div style={{ fontSize: "10px", opacity: 0.7 }}>{selectedCharacter?.charAt(0)}</div>
         </div>
       </div>
       <div style={{ position: "relative" }}>
