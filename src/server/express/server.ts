@@ -4,8 +4,8 @@ import { createServer } from "http";
 import app from "./restApi.ts";
 import { commonExample } from "@/utils/utils.ts";
 import { createWebSocketServer, setIO } from "../websocket/wsServer";
-import { GameControllerService } from "../../services/GameControllerService";
-import { registerGameSocketEvents } from "../websocket/gameSocketEvents";
+
+import { registerServerGameSocketEvents } from "../websocket/ServerGameSocketEvents.ts";
 
 commonExample();
 
@@ -16,11 +16,9 @@ const server = createServer(app);
 const io = createWebSocketServer(server);
 setIO(io);
 
-// Initialize game controller
-const gameController = new GameControllerService();
 
 // Wire socket events
-registerGameSocketEvents(io, gameController);
+registerServerGameSocketEvents(io);
 
 server.listen(9001, () => {
   console.log(`API v1 (re)started`);

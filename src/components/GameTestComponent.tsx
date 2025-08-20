@@ -1,8 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import { io, Socket } from "socket.io-client";
-import { CharacterType } from "../shared/types/PlayerTypes";
-import { GameControllerService } from "../services/GameControllerService";
-import { StatsService, FpsData } from "../services/StatsService";
+import { setupGameContainer } from "../frontend/utils/setupGameContainer";
+import { CharacterType, AVAILABLE_CHARACTERS } from "../shared/types/PlayerTypes";
+import { PlayerRenderingService } from "../frontend/services/PlayerRenderingService";
+import { ClientGameSocketEvents } from "../frontend/websocket/ClientGameSocketEvents";
+import { StatsService, FpsData } from "../frontend/services/StatsService";
+import { ResourceRenderingService } from "@/frontend/services/ResourceRenderingService";
+import { InputService } from "@/frontend/services/InputService";
+import { InventoryRenderingService } from "@/frontend/services/InventoryRenderingService";
 
 interface GameTestComponentProps {
   selectedCharacter?: CharacterType;
@@ -11,133 +15,172 @@ interface GameTestComponentProps {
 export const GameTestComponent: React.FC<GameTestComponentProps> = ({
   selectedCharacter = "Wizard",
 }) => {
+  const [characterToUse, setCharacterToUse] = useState<CharacterType>(selectedCharacter);
+  const [isSelectingCharacter, setIsSelectingCharacter] = useState<boolean>(true);
+
   const containerRef = useRef<HTMLDivElement>(null);
-  const gameControllerRef = useRef<GameControllerService>(new GameControllerService());
-  const socketRef = useRef<Socket | null>(null);
-  const [stats, setStats] = useState<FpsData>({
-    fps: 0,
-    lastUpdate: 0,
-  });
+  const playerRenderingServiceRef = useRef<PlayerRenderingService | null>(null);
+  const resourceRenderingServiceRef = useRef<ResourceRenderingService | null>(null);
+  const inventoryRenderingServiceRef = useRef<InventoryRenderingService | null>(null);
+  const clientSocketRef = useRef<ClientGameSocketEvents | null>(null);
+  const inputServiceRef = useRef<InputService | null>(null);
+  const [stats, setStats] = useState<FpsData>({ fps: 0, lastUpdate: 0 });
+  const statsServiceRef = useRef<StatsService | null>(null);
   const [isRunning, setIsRunning] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
-  const playerId = useRef(`player_${Math.floor(Math.random() * 1000)}`);
+  // playerId is now managed by the server via socket mapping
 
   useEffect(() => {
-    if (!containerRef.current) return;
+    if (isSelectingCharacter || !containerRef.current) return;
 
-    // Initialize game with controller service
-    gameControllerRef.current.initialize(
-      containerRef.current,
-      {
-        width: 800,
-        height: 600,
-        playerSpeed: 200, // pixels per second
-        targetFPS: 60,
-      },
-      selectedCharacter
+    // Setup container before rendering services
+    setupGameContainer(containerRef.current, { width: 800, height: 600 });
+
+    // Initialize rendering services and socket events
+    playerRenderingServiceRef.current = new PlayerRenderingService(containerRef.current);
+    resourceRenderingServiceRef.current = new ResourceRenderingService(containerRef.current);
+    inventoryRenderingServiceRef.current = new InventoryRenderingService(containerRef.current);
+    clientSocketRef.current = new ClientGameSocketEvents(
+      playerRenderingServiceRef.current,
+      resourceRenderingServiceRef.current,
+      inventoryRenderingServiceRef.current
     );
 
-    return () => {
-      gameControllerRef.current.cleanup();
-    };
-  }, [selectedCharacter]);
+    // Wire up InputService callback to socket
+    inputServiceRef.current = new InputService(
+      containerRef.current,
+      (_playerId, direction, isMoving) => {
+        // Only send if direction is a string
+        if (typeof direction === "string") {
+          clientSocketRef.current?.sendPlayerInput(direction, isMoving);
+        }
+      }
+    );
 
-  useEffect(() => {
-    // Start stats updates with service
-    gameControllerRef.current.startStatsUpdates(setStats);
-
-    return () => {
-      gameControllerRef.current.cleanup();
-    };
-  }, []);
-
-  // Set up socket connection
-  useEffect(() => {
-    // Connect to the socket server with explicit URL including protocol and port
-    const socket = io("http://localhost:9001", {
-      reconnectionAttempts: 5, // Try to reconnect 5 times
-      reconnectionDelay: 1000, // Wait 1 second between reconnection attempts
-      autoConnect: true, // Connect automatically
-    });
-
-    socketRef.current = socket;
-
-    // Set up event listeners
-    socket.on("connect", () => {
+    // Listen for socket connection status using public methods
+    clientSocketRef.current.onConnect(() => {
       setIsConnected(true);
       console.log("Connected to WebSocket server");
-
-      // Set socket reference in game controller
-      gameControllerRef.current.setSocket(socket);
     });
 
-    socket.on("connect_error", (error) => {
-      console.error("Connection error:", error);
-      setIsConnected(false);
-    });
-
-    socket.on("disconnect", () => {
+    clientSocketRef.current.onDisconnect(() => {
       setIsConnected(false);
       console.log("Disconnected from WebSocket server");
     });
 
-    socket.on("game_started", (data) => {
-      console.log("Game started event received:", data);
-      // Auto-start the game when server sends game_started event
-      if (!isRunning) {
-        gameControllerRef.current.start();
-        setIsRunning(true);
-      }
+    // Initialize StatsService and start measuring FPS
+    statsServiceRef.current = new StatsService((newStats: FpsData) => {
+      setStats(newStats);
     });
+    statsServiceRef.current.startMeasuring();
 
-    // Handle remote player input
-    socket.on("remote_player_input", (data) => {
-      const { playerId, direction, isMoving } = data;
-      console.log("Remote player input received:", { playerId, direction, isMoving });
-
-      // Update the local game state with remote player input
-      if (gameControllerRef.current) {
-        gameControllerRef.current.setRemotePlayerInput(playerId, direction, isMoving);
-      }
-    });
-
-    // Handle remote player movement
-    socket.on("remote_player_moved", (data) => {
-      const { playerId, x, y, direction } = data;
-      console.log("Remote player moved:", { playerId, x, y, direction });
-
-      // Future: Could be used for position synchronization if needed
-    });
-
-    // Clean up connection on unmount
     return () => {
-      socket.disconnect();
-      socketRef.current = null;
+      playerRenderingServiceRef.current?.cleanup();
+      clientSocketRef.current?.disconnect();
+      statsServiceRef.current?.stopMeasuring();
     };
-  }, []); // Remove isRunning dependency!
+  }, [isSelectingCharacter]);
+
+  // Handler for selecting a character
+  const handleCharacterSelect = (character: CharacterType) => {
+    setCharacterToUse(character);
+  };
+
+  // Handler for finishing character selection and starting the game
+  const handleStartWithCharacter = () => {
+    setIsSelectingCharacter(false);
+  };
 
   const handleStart = () => {
-    if (!isRunning) {
-      // Only send event to server
-      if (socketRef.current) {
-        socketRef.current.emit("game_start", {
-          playerId: playerId.current,
-          characterType: selectedCharacter,
-        });
-        console.log("Sent game_start event to server");
-      }
+    if (!isRunning && clientSocketRef.current) {
+      // Emit game_start event with selected character only
+      clientSocketRef.current.emitGameStart({
+        characterType: characterToUse,
+      });
+      setIsRunning(true);
+      console.log("Sent game_start event to server");
     }
   };
 
   const handleStop = () => {
     if (isRunning) {
-      gameControllerRef.current.stop();
+      // Emit game_stopped event to server
+      clientSocketRef.current?.emitGameStopped();
+      // Cleanup all services
+      playerRenderingServiceRef.current?.cleanup();
+      resourceRenderingServiceRef.current?.cleanup?.();
+      inventoryRenderingServiceRef.current?.cleanup?.();
+      inputServiceRef.current?.cleanup?.();
       setIsRunning(false);
     }
   };
 
   const performanceStatus = StatsService.getPerformanceStatus(stats.fps);
 
+  // Render different UI based on phase
+  if (isSelectingCharacter) {
+    return (
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          gap: "20px",
+          padding: "20px",
+          backgroundColor: "#1a1a1a",
+          minHeight: "100vh",
+          color: "white",
+        }}
+      >
+        <h1>🎮 Select Your Character</h1>
+        <div
+          style={{
+            display: "flex",
+            gap: "20px",
+            marginTop: "20px",
+            flexWrap: "wrap",
+            justifyContent: "center",
+          }}
+        >
+          {AVAILABLE_CHARACTERS.map((char) => (
+            <div
+              key={char}
+              onClick={() => handleCharacterSelect(char)}
+              style={{
+                padding: "20px",
+                border: char === characterToUse ? "3px solid gold" : "1px solid #444",
+                borderRadius: "8px",
+                cursor: "pointer",
+                backgroundColor: char === characterToUse ? "#333" : "#222",
+                textAlign: "center",
+                minWidth: "100px",
+              }}
+            >
+              <div style={{ fontSize: "24px", marginBottom: "10px" }}>{char.charAt(0)}</div>
+              <div>{char}</div>
+            </div>
+          ))}
+        </div>
+        <button
+          onClick={handleStartWithCharacter}
+          style={{
+            marginTop: "30px",
+            padding: "15px 30px",
+            backgroundColor: "#00aa00",
+            color: "white",
+            border: "none",
+            borderRadius: "5px",
+            cursor: "pointer",
+            fontSize: "18px",
+          }}
+        >
+          Start with {characterToUse}
+        </button>
+      </div>
+    );
+  }
+
+  // Game UI
   return (
     <div
       style={{
@@ -152,8 +195,6 @@ export const GameTestComponent: React.FC<GameTestComponentProps> = ({
       }}
     >
       <h1>🎮 Game Engine Test</h1>
-
-      {/* Connection Status */}
       <div
         style={{
           padding: "5px 10px",
@@ -164,10 +205,8 @@ export const GameTestComponent: React.FC<GameTestComponentProps> = ({
           marginBottom: "10px",
         }}
       >
-        {isConnected ? "🟢 Connected" : "🔴 Disconnected"} - {selectedCharacter}
+        {isConnected ? "🟢 Connected" : "🔴 Disconnected"} - {characterToUse}
       </div>
-
-      {/* Controls */}
       <div
         style={{
           display: "flex",
@@ -189,7 +228,6 @@ export const GameTestComponent: React.FC<GameTestComponentProps> = ({
         >
           {isRunning ? "▶️ Running" : "▶️ Start Game"}
         </button>
-
         <button
           onClick={handleStop}
           disabled={!isRunning}
@@ -202,11 +240,9 @@ export const GameTestComponent: React.FC<GameTestComponentProps> = ({
             cursor: !isRunning ? "not-allowed" : "pointer",
           }}
         >
-          ⏹️ Pause
+          ⏹️ Stop
         </button>
       </div>
-
-      {/* Performance Stats */}
       <div
         style={{
           display: "grid",
@@ -235,15 +271,12 @@ export const GameTestComponent: React.FC<GameTestComponentProps> = ({
             {performanceStatus.status}
           </div>
         </div>
-
         <div>
           <div style={{ fontSize: "12px", opacity: 0.7 }}>Character</div>
-          <div style={{ fontSize: "18px", fontWeight: "bold" }}>{selectedCharacter}</div>
-          <div style={{ fontSize: "10px", opacity: 0.7 }}>{selectedCharacter.charAt(0)}</div>
+          <div style={{ fontSize: "18px", fontWeight: "bold" }}>{characterToUse}</div>
+          <div style={{ fontSize: "10px", opacity: 0.7 }}>{characterToUse.charAt(0)}</div>
         </div>
       </div>
-
-      {/* Game Container */}
       <div style={{ position: "relative" }}>
         <div
           ref={containerRef}

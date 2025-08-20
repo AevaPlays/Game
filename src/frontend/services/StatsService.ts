@@ -1,4 +1,4 @@
-import { GameStats } from "../classes/GameEngine";
+import { GameStats } from "../../classes/GameEngine";
 
 export interface FpsData {
   fps: number;
