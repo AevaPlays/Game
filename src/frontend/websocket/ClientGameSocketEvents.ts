@@ -5,7 +5,6 @@ import { ResourceRenderingService } from "../services/ResourceRenderingService";
 
 const SERVER_URL = "http://localhost:9001";
 export class ClientGameSocketEvents {
-
   /**
    * Emit game_start event to server with characterType only
    */
@@ -30,7 +29,7 @@ export class ClientGameSocketEvents {
     this.registerEvents();
   }
 
-    /**
+  /**
    * Emit game_stopped event to server
    */
   public emitGameStopped(data: { characterType: string }): void {
@@ -49,18 +48,28 @@ export class ClientGameSocketEvents {
     this.socket.disconnect();
   }
 
+  // Emit game pause event
+  public emitGamePause(): void {
+    this.socket.emit("game_pause");
+  }
+
+  // Emit game resume event
+  public emitGameResume(): void {
+    this.socket.emit("game_resume");
+  }
+
   private registerEvents(): void {
     // Initial game state from server
     this.socket.on("game_started", (data) => {
       if (data.gameState && data.gameState.players) {
-        this.applyServerState(data.gameState.players);
+        this.playerRenderingService.renderPlayers(data.gameState.players);
       }
     });
 
-    // Player movement or game state update from server
-    this.socket.on("player_moved", (data) => {
+    // Game state updates from the server broadcast
+    this.socket.on("game_state_updated", (data) => {
       if (data.gameState && data.gameState.players) {
-        this.applyServerState(data.gameState.players);
+        this.playerRenderingService.renderPlayers(data.gameState.players);
       }
     });
 
@@ -99,6 +108,7 @@ export class ClientGameSocketEvents {
     this.socket.emit("player_input", { direction, isMoving });
   }
 
+    //TODO: probably don't need this anymore
   /**
    * Update visuals based on server state
    */
