@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { setupGameContainer } from "../frontend/utils/setupGameContainer";
 import { PlayerRenderingService } from "../frontend/services/PlayerRenderingService";
 import { ClientGameSocketEvents } from "../frontend/websocket/ClientGameSocketEvents";
@@ -7,21 +7,39 @@ import { ResourceRenderingService } from "@/frontend/services/ResourceRenderingS
 import { InputService } from "@/frontend/services/InputService";
 import { InventoryRenderingService } from "@/frontend/services/InventoryRenderingService";
 import { MenuContainer } from "./Menu";
+import { GameLoopService } from "@/frontend/services/GameLoopService";
 
 export const GameTestComponent: React.FC = () => {
   const [selectedCharacter, setSelectedCharacter] = useState<string | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(true);
-   const [menuStep, setMenuStep] = useState<'mode' | 'join' | 'select' | 'lobby'>('mode');
+  const [menuStep, setMenuStep] = useState<"mode" | "join" | "select" | "lobby">("mode");
   const [isRunning, setIsRunning] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const isPausedRef = useRef(isPaused);
+  useEffect(() => {
+    isPausedRef.current = isPaused;
+  }, [isPaused]);
+
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRenderingServiceRef = useRef<PlayerRenderingService | null>(null);
   const resourceRenderingServiceRef = useRef<ResourceRenderingService | null>(null);
   const inventoryRenderingServiceRef = useRef<InventoryRenderingService | null>(null);
   const clientSocketRef = useRef<ClientGameSocketEvents | null>(null);
   const inputServiceRef = useRef<InputService | null>(null);
+  const gameLoopServiceRef = useRef<GameLoopService | null>(null);
   const [stats, setStats] = useState<FpsData>({ fps: 0, lastUpdate: 0 });
   const statsServiceRef = useRef<StatsService | null>(null);
+
+  // useCallback to prevent stale isPaused state in the input handler
+  const sendInputCallback = useCallback(
+    (direction: string | null, isMoving: boolean) => {
+      if (!isPausedRef.current && direction) {
+        clientSocketRef.current?.sendPlayerInput(direction, isMoving);
+      }
+    },
+    [] // No dependency on isPaused, relies on isPausedRef
+  );
 
   useEffect(() => {
     if (isMenuOpen || !containerRef.current || !selectedCharacter) return;
@@ -39,14 +57,18 @@ export const GameTestComponent: React.FC = () => {
       inventoryRenderingServiceRef.current
     );
 
+      //TODO: incorporate rendering within the loop
+    // Initialize the GameLoopService
+    gameLoopServiceRef.current = new GameLoopService(() => {
+      // The rendering loop is driven by requestAnimationFrame, but for now,
+      // the core logic is event-driven from the server.
+    });
+
     // Wire up InputService callback to socket
     inputServiceRef.current = new InputService(
       containerRef.current,
       (_playerId, direction, isMoving) => {
-        // Only send if direction is a string
-        if (typeof direction === "string") {
-          clientSocketRef.current?.sendPlayerInput(direction, isMoving);
-        }
+        sendInputCallback(direction, isMoving);
       }
     );
 
@@ -67,17 +89,19 @@ export const GameTestComponent: React.FC = () => {
     });
     statsServiceRef.current.startMeasuring();
 
+    // Start the game loop
+    gameLoopServiceRef.current.start();
+
     return () => {
       playerRenderingServiceRef.current?.cleanup();
       clientSocketRef.current?.disconnect();
       statsServiceRef.current?.stopMeasuring();
+      gameLoopServiceRef.current?.stop();
     };
-  }, [isMenuOpen, selectedCharacter]);
+  }, [isMenuOpen, selectedCharacter, sendInputCallback]);
 
   // Handler for starting the game from the menu
-  const handleMenuStart = (
-    character: string,
-  ) => {
+  const handleMenuStart = (character: string) => {
     setSelectedCharacter(character);
     setIsMenuOpen(false);
   };
@@ -92,22 +116,37 @@ export const GameTestComponent: React.FC = () => {
     }
   };
 
-const handleStop = () => {
-  if (isRunning && clientSocketRef.current && selectedCharacter) {
-    clientSocketRef.current.emitGameStopped({
-      characterType: selectedCharacter,
-    });
-    setTimeout(() => {
-      playerRenderingServiceRef.current?.cleanup();
-      resourceRenderingServiceRef.current?.cleanup?.();
-      inventoryRenderingServiceRef.current?.cleanup?.();
-      inputServiceRef.current?.cleanup?.();
-      setIsRunning(false);
-      setMenuStep('mode');
-      setIsMenuOpen(true);
-    }, 100); // 100ms delay to allow socket event to transmit
-  }
-};
+  const handleStop = () => {
+    if (isRunning && clientSocketRef.current && selectedCharacter) {
+      clientSocketRef.current.emitGameStopped({
+        characterType: selectedCharacter,
+      });
+      setTimeout(() => {
+        playerRenderingServiceRef.current?.cleanup();
+        resourceRenderingServiceRef.current?.cleanup?.();
+        inventoryRenderingServiceRef.current?.cleanup?.();
+        inputServiceRef.current?.cleanup?.();
+        setIsRunning(false);
+        setIsPaused(false);
+        setMenuStep("mode");
+        setIsMenuOpen(true);
+      }, 100); // 100ms delay to allow socket event to transmit
+    }
+  };
+
+  // ADD: Handler for the new pause button
+  const handlePauseToggle = () => {
+    if (!isRunning) return;
+    const newPausedState = !isPaused;
+    setIsPaused(newPausedState);
+    if (newPausedState) {
+      clientSocketRef.current?.emitGamePause();
+      gameLoopServiceRef.current?.pause();
+    } else {
+      clientSocketRef.current?.emitGameResume();
+      gameLoopServiceRef.current?.resume();
+    }
+  };
 
   const performanceStatus = StatsService.getPerformanceStatus(stats.fps);
 
@@ -157,6 +196,20 @@ const handleStop = () => {
           }}
         >
           {isRunning ? "▶️ Running" : "▶️ Start Game"}
+        </button>
+        <button
+          onClick={handlePauseToggle}
+          disabled={!isRunning}
+          style={{
+            padding: "10px 20px",
+            backgroundColor: !isRunning ? "#666" : isPaused ? "#007acc" : "#f0ad4e",
+            color: "white",
+            border: "none",
+            borderRadius: "5px",
+            cursor: !isRunning ? "not-allowed" : "pointer",
+          }}
+        >
+          {isPaused ? "⏯️ Resume" : "⏸️ Pause"}
         </button>
         <button
           onClick={handleStop}
