@@ -11,6 +11,7 @@ import { MenuContainer } from "./Menu";
 export const GameTestComponent: React.FC = () => {
   const [selectedCharacter, setSelectedCharacter] = useState<string | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(true);
+   const [menuStep, setMenuStep] = useState<'mode' | 'join' | 'select' | 'lobby'>('mode');
   const [isRunning, setIsRunning] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -91,26 +92,28 @@ export const GameTestComponent: React.FC = () => {
     }
   };
 
-  const handleStop = () => {
-    if (isRunning  && clientSocketRef.current && selectedCharacter) {
-      // Emit game_stopped event to server
-      clientSocketRef.current?.emitGameStopped({
-        characterType: selectedCharacter,
-      });
-      // Cleanup all services
+const handleStop = () => {
+  if (isRunning && clientSocketRef.current && selectedCharacter) {
+    clientSocketRef.current.emitGameStopped({
+      characterType: selectedCharacter,
+    });
+    setTimeout(() => {
       playerRenderingServiceRef.current?.cleanup();
       resourceRenderingServiceRef.current?.cleanup?.();
       inventoryRenderingServiceRef.current?.cleanup?.();
       inputServiceRef.current?.cleanup?.();
       setIsRunning(false);
-    }
-  };
+      setMenuStep('mode');
+      setIsMenuOpen(true);
+    }, 100); // 100ms delay to allow socket event to transmit
+  }
+};
 
   const performanceStatus = StatsService.getPerformanceStatus(stats.fps);
 
   // Render menu or game UI based on state
   if (isMenuOpen) {
-    return <MenuContainer onStart={handleMenuStart} />;
+    return <MenuContainer onStart={handleMenuStart} initialStep={menuStep} />;
   }
 
   // Game UI
@@ -167,7 +170,7 @@ export const GameTestComponent: React.FC = () => {
             cursor: !isRunning ? "not-allowed" : "pointer",
           }}
         >
-          ⏹️ Stop
+          ⏹️ Quit
         </button>
       </div>
       <div
