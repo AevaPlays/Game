@@ -115,8 +115,6 @@ export class InputService {
 
     const isMoving = direction !== null;
 
-    // Get previous state to check if it changed
-    //const previousMovement = this.playerMovements.get(this.currentPlayerId);
     const hasChanged =true;
 
     // Update local player movement state
