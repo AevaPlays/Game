@@ -13,6 +13,30 @@ export class PlayerRenderingService {
   }
 
   /**
+   * Renders all players based on the current game state.
+   * Creates, updates, or removes player elements as needed.
+   */
+  public renderPlayers(players: Player[]): void {
+    const serverPlayerIds = new Set(players.map((p) => p.id));
+
+    // Update or create player visuals
+    players.forEach((player) => {
+      if (!this.playerElements.has(player.id)) {
+        this.createPlayerElement(player);
+      } else {
+        this.updatePlayerElement(player);
+      }
+    });
+
+    // Remove visuals for players no longer present
+    this.playerElements.forEach((_, playerId) => {
+      if (!serverPlayerIds.has(playerId)) {
+        this.removePlayerElement(playerId);
+      }
+    });
+  }
+
+  /**
    * Create visual element for a player
    */
   public createPlayerElement(player: Player): void {
@@ -29,7 +53,7 @@ export class PlayerRenderingService {
     element.style.borderRadius = "50%";
     element.style.backgroundColor = this.getPlayerColor(player.charactername as CharacterType);
     element.style.border = "3px solid #333";
-    
+
     // Center the element by subtracting half its size
     element.style.transform = `translate3d(${player.position.x - 15}px, ${player.position.y - 15}px, 0)`;
     element.style.transition = "transform 0.2s ease-out";
