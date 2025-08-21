@@ -43,6 +43,30 @@ export class GameLoopService {
   }
 
   /**
+   * Pause the game loop
+   */
+  public pause(): void {
+    if (!this.isRunning) return;
+    this.isRunning = false;
+    if (this.animationFrameId) {
+      cancelAnimationFrame(this.animationFrameId);
+      this.animationFrameId = null;
+    }
+    console.log("GameLoop paused");
+  }
+
+  /**
+   * Resume the game loop
+   */
+  public resume(): void {
+    if (this.isRunning) return;
+    this.isRunning = true;
+    this.lastUpdate = performance.now(); // Reset to avoid large deltaTime
+    this.animationFrameId = requestAnimationFrame(this.gameLoop);
+    console.log("GameLoop resumed");
+  }
+
+  /**
    * Check if the game loop is running
    */
   public isActive(): boolean {
@@ -62,15 +86,16 @@ export class GameLoopService {
   private gameLoop = (currentTime: number): void => {
     if (!this.isRunning) return;
 
-    const deltaTime = currentTime - this.lastUpdate;
-    this.lastUpdate = currentTime;
+   const deltaTime = currentTime - this.lastUpdate;
 
-    // Call the update function provided by GameEngine
-    this.updateCallback(deltaTime);
+    // Only call the update function if enough time has passed
+    if (deltaTime >= this.updateInterval) {
+      this.lastUpdate = currentTime - (deltaTime % this.updateInterval);
+      this.updateCallback(deltaTime);
+    }
 
-    // Schedule next frame with throttling for grid-based movement
-    setTimeout(() => {
-      this.animationFrameId = requestAnimationFrame(this.gameLoop);
-    }, this.updateInterval);
+    // Always schedule the next frame immediately
+    this.animationFrameId = requestAnimationFrame(this.gameLoop);
   };
+
 }

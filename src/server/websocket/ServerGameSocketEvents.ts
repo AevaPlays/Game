@@ -2,7 +2,6 @@ import { Server, Socket } from "socket.io";
 import { PlayerLogicService } from "../services/PlayerLogicService";
 import { GridService } from "../services/GridService";
 import { ResourceLogicService } from "../services/ResourceLogicService";
-import { GameLoopService } from "../services/GameLoopService";
 import { ResourceManager } from "../services/ResourceManager";
 
 export function registerServerGameSocketEvents(io: Server): void {
@@ -29,10 +28,11 @@ export function registerServerGameSocketEvents(io: Server): void {
   );
 
   // These variables need to be 'let' because their values change
-  let gameLoopService: GameLoopService | undefined = undefined;
   let gameStarted = false;
+  let isGamePaused = false;
   let resourceSpawnLoopStarted = false;
   let resourceSpawnInterval: NodeJS.Timeout | null = null;
+  let gameStateInterval: NodeJS.Timeout | null = null;
 
   io.on("connection", (socket: Socket) => {
     console.log("WS connected:", socket.id);
@@ -62,6 +62,7 @@ export function registerServerGameSocketEvents(io: Server): void {
         // Start resource spawning loop only after game started
         if (!resourceSpawnLoopStarted) {
           resourceSpawnInterval = setInterval(() => {
+            if (isGamePaused) return;
             const activeResources = resourceLogicService.getActiveResources();
             if (activeResources.length < 8) {
               resourceManager.update(); // ResourceManager handles spawning new resources
@@ -73,18 +74,11 @@ export function registerServerGameSocketEvents(io: Server): void {
           resourceSpawnLoopStarted = true;
         }
 
-        if (!gameLoopService) {
-          gameLoopService = new GameLoopService((_deltaTime: number) => {
-            // Update all players' movement (if server-driven)
-            playerLogicService.getPlayers().forEach((_player) => {
-              // This loop can be used for any continuous server-side player updates
-            });
-            // ResourceManager updates its state (e.g., spawns new resources if needed)
-            resourceManager.update();
+        if (!gameStateInterval) {
+          gameStateInterval = setInterval(() => {
+            if (isGamePaused) return;
             io.emit("game_state_updated", { gameState: playerLogicService.getGameState() });
-            io.emit("resources_updated", { resources: resourceLogicService.getActiveResources() });
-          }, 10); // 10 updates per second
-          gameLoopService.start();
+          }, 1000 / 60); // Broadcast state 60 times per second
         }
       } catch (error) {
         console.error("Error in game_start handler:", error);
@@ -95,6 +89,23 @@ export function registerServerGameSocketEvents(io: Server): void {
         socket.emit("game_start_error", { error: errorMessage });
       }
     });
+    // Handler for game_pause event
+    socket.on("game_pause", () => {
+      if (!gameStarted || isGamePaused) return;
+      console.log("game_pause received from:", socket.id);
+      isGamePaused = true;
+      io.emit("game_paused_ack", { by: socket.id, ts: Date.now() });
+      console.log("Game paused.");
+    });
+
+    //Handler for game_resume event
+    socket.on("game_resume", () => {
+      if (!gameStarted || !isGamePaused) return;
+      console.log("game_resume received from:", socket.id);
+      isGamePaused = false;
+      io.emit("game_resumed_ack", { by: socket.id, ts: Date.now() });
+      console.log("Game resumed.");
+    });
 
     // Emits the current state of resources to all clients
     function emitResourceState() {
@@ -104,7 +115,7 @@ export function registerServerGameSocketEvents(io: Server): void {
     }
 
     socket.on("player_input", (data) => {
-      if (!gameStarted) return;
+      if (!gameStarted || isGamePaused) return;
 
       const mappedPlayerId = socketPlayerMap.get(socket.id);
       const { direction, isMoving } = data;
@@ -152,26 +163,27 @@ export function registerServerGameSocketEvents(io: Server): void {
     socket.on("game_stopped", (data) => {
       console.log("game_stopped received from:", data);
       // Stop the game loop if running
-      if (gameLoopService) {
-        gameLoopService.stop();
-        gameLoopService = undefined;
-        gameStarted = false;
-        // Clear resource spawn interval
-        if (resourceSpawnInterval) {
-          clearInterval(resourceSpawnInterval);
-          resourceSpawnInterval = null;
-          resourceSpawnLoopStarted = false;
-        }
-        // Clear server-side state (players/resources)
-        if (playerLogicService && typeof playerLogicService.clear === "function") {
-          playerLogicService.clear();
-        }
-        if (resourceLogicService && typeof resourceLogicService.cleanup === "function") {
-          resourceLogicService.cleanup();
-        }
-        io.emit("game_stopped_ack", { by: socket.id, ts: Date.now() });
-        console.log("Game loop stopped and all services cleared.");
+      if (gameStateInterval) {
+        clearInterval(gameStateInterval);
+        gameStateInterval = null;
       }
+      gameStarted = false;
+      isGamePaused = false;
+      // Clear resource spawn interval
+      if (resourceSpawnInterval) {
+        clearInterval(resourceSpawnInterval);
+        resourceSpawnInterval = null;
+        resourceSpawnLoopStarted = false;
+      }
+      // Clear server-side state (players/resources)
+      if (playerLogicService && typeof playerLogicService.clear === "function") {
+        playerLogicService.clear();
+      }
+      if (resourceLogicService && typeof resourceLogicService.cleanup === "function") {
+        resourceLogicService.cleanup();
+      }
+      io.emit("game_stopped_ack", { by: socket.id, ts: Date.now() });
+      console.log("Game loop stopped and all services cleared.");
     });
   });
 }
