@@ -90,18 +90,18 @@ export function registerServerGameSocketEvents(io: Server): void {
       }
     });
     // Handler for game_pause event
-    socket.on("game_pause", () => {
+    socket.on("game_pause", (data) => {
       if (!gameStarted || isGamePaused) return;
-      console.log("game_pause received from:", socket.id);
+      console.log("game_pause received from:", data);
       isGamePaused = true;
       io.emit("game_paused_ack", { by: socket.id, ts: Date.now() });
       console.log("Game paused.");
     });
 
     //Handler for game_resume event
-    socket.on("game_resume", () => {
+    socket.on("game_resume", (data) => {
       if (!gameStarted || !isGamePaused) return;
-      console.log("game_resume received from:", socket.id);
+      console.log("game_resume received from:", data);
       isGamePaused = false;
       io.emit("game_resumed_ack", { by: socket.id, ts: Date.now() });
       console.log("Game resumed.");
