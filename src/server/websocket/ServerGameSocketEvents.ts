@@ -20,7 +20,7 @@ export function registerServerGameSocketEvents(io: Server): void {
   const resourceManager = new ResourceManager(
     resourceLogicService,
     gridService,
-    playerLogicService, // PlayerLogicService is used here, but doesn't depend on ResourceManager in its constructor
+    // PlayerLogicService is used here, but doesn't depend on ResourceManager in its constructor
     {
       spawnInterval: 4000,
       maxResourcesOnMap: 8,

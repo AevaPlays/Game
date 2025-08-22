@@ -1,6 +1,6 @@
 import { ResourceLogicService } from "./ResourceLogicService";
 import { GridService } from "./GridService";
-import { PlayerLogicService } from "./PlayerLogicService";
+
 import { getRandomResourceType } from "../../shared/gameLogic/resourceUtils";
 
 export interface ResourceManagerConfig {
@@ -11,19 +11,18 @@ export interface ResourceManagerConfig {
 export class ResourceManager {
   private resourceService: ResourceLogicService;
   private gridService: GridService;
-  private playerService: PlayerLogicService;
+
   private config: ResourceManagerConfig;
   private lastResourceSpawn: number = 0;
 
   constructor(
     resourceService: ResourceLogicService,
     gridService: GridService,
-    playerService: PlayerLogicService,
     config: ResourceManagerConfig
   ) {
     this.resourceService = resourceService;
     this.gridService = gridService;
-    this.playerService = playerService;
+
     this.config = config;
   }
 
@@ -64,7 +63,6 @@ export class ResourceManager {
       }
     }
   }
-
 
   updateConfig(config: Partial<ResourceManagerConfig>): void {
     this.config = { ...this.config, ...config };
