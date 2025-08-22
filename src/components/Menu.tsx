@@ -284,7 +284,7 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
             }}
             onClick={() => selectedCharacter && mode && onStart(selectedCharacter, mode, roomCode)}
           >
-            Start Game
+            Proceed to Game
           </button>
         </div>
       )}
