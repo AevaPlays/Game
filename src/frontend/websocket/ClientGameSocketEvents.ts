@@ -1,39 +1,42 @@
 import { io, Socket } from "socket.io-client";
 import { PlayerRenderingService } from "../services/PlayerRenderingService";
 import { ResourceRenderingService } from "../services/ResourceRenderingService";
+import { InventoryRenderingService } from "../services/InventoryRenderingService";
 
 const SERVER_URL = "http://localhost:9001";
 export class ClientGameSocketEvents {
-  /**
-   * Emit game_start event to server with characterType only
-   */
-  public emitGameStart(data: { characterType: string }): void {
-    this.socket.emit("game_start", data);
-  }
   private socket: Socket;
-  private playerRenderingService: PlayerRenderingService;
-  private resourceRenderingService: ResourceRenderingService;
-  private inventoryRenderingService: any;
+  // Services are now nullable and initialized later
+  private playerRenderingService: PlayerRenderingService | null = null;
+  private resourceRenderingService: ResourceRenderingService | null = null;
+  private inventoryRenderingService: InventoryRenderingService | null = null;
 
-  constructor(
+  constructor() {
+    // The constructor's only job is to establish the connection.
+    // This happens the moment 'new ClientGameSocketEvents()' is called.
+    this.socket = io(SERVER_URL, {
+        reconnectionAttempts: 5,
+        reconnectionDelay: 3000,
+    });
+  }
+
+  /**
+   * NEW METHOD: Registers services and sets up event handlers that need them.
+   * This is called later, after the game canvas is ready.
+   */
+  public registerServices(
     playerRenderingService: PlayerRenderingService,
     resourceRenderingService: ResourceRenderingService,
-    inventoryRenderingService: any
-  ) {
+    inventoryRenderingService: InventoryRenderingService
+  ): void {
     this.playerRenderingService = playerRenderingService;
     this.resourceRenderingService = resourceRenderingService;
     this.inventoryRenderingService = inventoryRenderingService;
-    this.socket = io(SERVER_URL);
-
-    this.registerEvents();
+    
+    // Now that services are available, we can safely register the events.
+    this.registerGameEvents();
   }
 
-  /**
-   * Emit game_stopped event to server
-   */
-  public emitGameStopped(data: { characterType: string }): void {
-    this.socket.emit("game_stopped", data);
-  }
   /**
    * Expose socket connection events for React component
    */
@@ -47,27 +50,42 @@ export class ClientGameSocketEvents {
     this.socket.disconnect();
   }
 
+    /**
+   * Emit game_start event to server with characterType only
+   */
+  public emitGameStart(data: { characterType: string }): void {
+    this.socket.emit("game_start", data);
+  }
+
+  /**
+   * Emit game_stopped event to server
+   */
+  public emitGameStopped(data: { characterType: string }): void {
+    this.socket.emit("game_stopped", data);
+  }
   // Emit game pause event
-  public emitGamePause(): void {
-    this.socket.emit("game_pause");
+  public emitGamePause(data: { characterType: string }): void {
+    this.socket.emit("game_pause", data);
   }
 
   // Emit game resume event
-  public emitGameResume(): void {
-    this.socket.emit("game_resume");
+  public emitGameResume(data: { characterType: string }): void {
+    this.socket.emit("game_resume", data);
   }
 
-  private registerEvents(): void {
+  private registerGameEvents(): void {
     // Initial game state from server
     this.socket.on("game_started", (data) => {
       if (data.gameState && data.gameState.players) {
-        this.playerRenderingService.renderPlayers(data.gameState.players);
+        if (this.playerRenderingService) {
+          this.playerRenderingService.renderPlayers(data.gameState.players);
+        }
       }
     });
 
     // Game state updates from the server broadcast
     this.socket.on("game_state_updated", (data) => {
-      if (data.gameState && data.gameState.players) {
+      if (data.gameState && data.gameState.players && this.playerRenderingService) {
         this.playerRenderingService.renderPlayers(data.gameState.players);
       }
     });
@@ -107,3 +125,6 @@ export class ClientGameSocketEvents {
     this.socket.emit("player_input", { direction, isMoving });
   }
 }
+
+// The connection is initiated the moment this file is loaded.
+export const clientSocketService = new ClientGameSocketEvents();

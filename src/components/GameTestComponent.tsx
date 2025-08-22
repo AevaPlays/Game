@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { setupGameContainer } from "../frontend/utils/setupGameContainer";
 import { PlayerRenderingService } from "../frontend/services/PlayerRenderingService";
-import { ClientGameSocketEvents } from "../frontend/websocket/ClientGameSocketEvents";
+import { clientSocketService } from "../frontend/websocket/ClientGameSocketEvents";
 import { StatsService, FpsData } from "../frontend/services/StatsService";
 import { ResourceRenderingService } from "@/frontend/services/ResourceRenderingService";
 import { InputService } from "@/frontend/services/InputService";
@@ -25,7 +25,6 @@ export const GameTestComponent: React.FC = () => {
   const playerRenderingServiceRef = useRef<PlayerRenderingService | null>(null);
   const resourceRenderingServiceRef = useRef<ResourceRenderingService | null>(null);
   const inventoryRenderingServiceRef = useRef<InventoryRenderingService | null>(null);
-  const clientSocketRef = useRef<ClientGameSocketEvents | null>(null);
   const inputServiceRef = useRef<InputService | null>(null);
   const gameLoopServiceRef = useRef<GameLoopService | null>(null);
   const [stats, setStats] = useState<FpsData>({ fps: 0, lastUpdate: 0 });
@@ -35,34 +34,41 @@ export const GameTestComponent: React.FC = () => {
   const sendInputCallback = useCallback(
     (direction: string | null, isMoving: boolean) => {
       if (!isPausedRef.current && direction) {
-        clientSocketRef.current?.sendPlayerInput(direction, isMoving);
+        clientSocketService.sendPlayerInput(direction, isMoving);
       }
     },
     [] // No dependency on isPaused, relies on isPausedRef
   );
 
   useEffect(() => {
-    if (isMenuOpen || !containerRef.current || !selectedCharacter) return;
+    // Listen for socket connection status
+    clientSocketService.onConnect(() => {
+      setIsConnected(true);
+      console.log("Connected to WebSocket server");
+    });
 
-    // Setup container before rendering services
+    clientSocketService.onDisconnect(() => {
+      setIsConnected(false);
+      console.log("Disconnected from WebSocket server");
+    });
+  }, []);
+
+  useEffect(() => {
+    if (isMenuOpen || !containerRef.current) return;
+
     setupGameContainer(containerRef.current, { width: 800, height: 600 });
 
-    // Initialize rendering services and socket events
+    // Initialize rendering services
     playerRenderingServiceRef.current = new PlayerRenderingService(containerRef.current);
     resourceRenderingServiceRef.current = new ResourceRenderingService(containerRef.current);
     inventoryRenderingServiceRef.current = new InventoryRenderingService(containerRef.current);
-    clientSocketRef.current = new ClientGameSocketEvents(
+
+    // Register rendering services with the singleton socket service
+    clientSocketService.registerServices(
       playerRenderingServiceRef.current,
       resourceRenderingServiceRef.current,
       inventoryRenderingServiceRef.current
     );
-
-      //TODO: incorporate rendering within the loop
-    // Initialize the GameLoopService
-    gameLoopServiceRef.current = new GameLoopService(() => {
-      // The rendering loop is driven by requestAnimationFrame, but for now,
-      // the core logic is event-driven from the server.
-    });
 
     // Wire up InputService callback to socket
     inputServiceRef.current = new InputService(
@@ -72,33 +78,28 @@ export const GameTestComponent: React.FC = () => {
       }
     );
 
-    // Listen for socket connection status using public methods
-    clientSocketRef.current.onConnect(() => {
-      setIsConnected(true);
-      console.log("Connected to WebSocket server");
-    });
-
-    clientSocketRef.current.onDisconnect(() => {
-      setIsConnected(false);
-      console.log("Disconnected from WebSocket server");
-    });
-
-    // Initialize StatsService and start measuring FPS
+    // Initialize StatsService
     statsServiceRef.current = new StatsService((newStats: FpsData) => {
       setStats(newStats);
     });
     statsServiceRef.current.startMeasuring();
 
-    // Start the game loop
+    // TODO: Initialize GameLoopService
+    gameLoopServiceRef.current = new GameLoopService(() => {
+      // The rendering loop is driven by requestAnimationFrame, but for now,
+      // the core logic is event-driven from the server.
+    });
     gameLoopServiceRef.current.start();
 
     return () => {
       playerRenderingServiceRef.current?.cleanup();
-      clientSocketRef.current?.disconnect();
+      resourceRenderingServiceRef.current?.cleanup();
+      inventoryRenderingServiceRef.current?.cleanup();
+      inputServiceRef.current?.cleanup();
       statsServiceRef.current?.stopMeasuring();
       gameLoopServiceRef.current?.stop();
     };
-  }, [isMenuOpen, selectedCharacter, sendInputCallback]);
+  }, [isMenuOpen, sendInputCallback]); // Effect now runs once on mount
 
   // Handler for starting the game from the menu
   const handleMenuStart = (character: string) => {
@@ -107,8 +108,8 @@ export const GameTestComponent: React.FC = () => {
   };
 
   const handleStart = () => {
-    if (!isRunning && clientSocketRef.current && selectedCharacter) {
-      clientSocketRef.current.emitGameStart({
+    if (!isRunning && selectedCharacter) {
+      clientSocketService.emitGameStart({
         characterType: selectedCharacter,
       });
       setIsRunning(true);
@@ -117,8 +118,8 @@ export const GameTestComponent: React.FC = () => {
   };
 
   const handleStop = () => {
-    if (isRunning && clientSocketRef.current && selectedCharacter) {
-      clientSocketRef.current.emitGameStopped({
+    if (isRunning && selectedCharacter) {
+      clientSocketService.emitGameStopped({
         characterType: selectedCharacter,
       });
       setTimeout(() => {
@@ -134,16 +135,21 @@ export const GameTestComponent: React.FC = () => {
     }
   };
 
-  // ADD: Handler for the new pause button
+  //Handler for the new pause button
   const handlePauseToggle = () => {
-    if (!isRunning) return;
+    if (!isRunning || !selectedCharacter) return;
+
     const newPausedState = !isPaused;
     setIsPaused(newPausedState);
     if (newPausedState) {
-      clientSocketRef.current?.emitGamePause();
+      clientSocketService.emitGamePause({
+        characterType: selectedCharacter,
+      });
       gameLoopServiceRef.current?.pause();
     } else {
-      clientSocketRef.current?.emitGameResume();
+      clientSocketService.emitGameResume({
+        characterType: selectedCharacter,
+      });
       gameLoopServiceRef.current?.resume();
     }
   };
