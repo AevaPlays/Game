@@ -1,5 +1,4 @@
 import { io, Socket } from "socket.io-client";
-import { Player } from "../../shared/types/PlayerTypes";
 import { PlayerRenderingService } from "../services/PlayerRenderingService";
 import { ResourceRenderingService } from "../services/ResourceRenderingService";
 
@@ -106,35 +105,5 @@ export class ClientGameSocketEvents {
    */
   public sendPlayerInput(direction: string, isMoving: boolean): void {
     this.socket.emit("player_input", { direction, isMoving });
-  }
-
-    //TODO: probably don't need this anymore
-  /**
-   * Update visuals based on server state
-   */
-  private applyServerState(players: Player[]): void {
-    // Track which players are present
-    const serverPlayerIds = new Set(players.map((p) => p.id));
-
-    // Update or create player visuals
-    players.forEach((player) => {
-      if (this.playerRenderingService) {
-        // Always call createPlayerElement for new players
-        if (!this.playerRenderingService["playerElements"]?.has(player.id)) {
-          this.playerRenderingService.createPlayerElement(player);
-        } else {
-          this.playerRenderingService.updatePlayerElement(player);
-        }
-      }
-    });
-
-    // Remove visuals for players no longer present
-    if (this.playerRenderingService) {
-      this.playerRenderingService["playerElements"]?.forEach((_, playerId) => {
-        if (!serverPlayerIds.has(playerId)) {
-          this.playerRenderingService.removePlayerElement(playerId);
-        }
-      });
-    }
   }
 }
