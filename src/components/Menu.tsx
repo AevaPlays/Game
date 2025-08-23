@@ -17,12 +17,12 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
   const [roomCode, setRoomCode] = useState<string>("");
 
   const characters: Character[] = [
-    { name: "Wizard", img: "public/images/Wizard-Menu.png" },
-    { name: "Knight", img: "public/images/Knight-Menu.png" },
-    { name: "Archer", img: "public/images/Archer-Menu.png" },
-    { name: "Warrior", img: "public/images/Warrior-Menu.png" },
-    { name: "Cleric", img: "public/images/Cleric-Menu.png" },
-    { name: "Werebear", img: "public/images/Werebear-Menu.png" },
+    { name: "Wizard", img: "images/Wizard-Menu.png" },
+    { name: "Knight", img: "images/Knight-Menu.png" },
+    { name: "Archer", img: "images/Archer-Menu.png" },
+    { name: "Warrior", img: "images/Warrior-Menu.png" },
+    { name: "Cleric", img: "images/Cleric-Menu.png" },
+    { name: "Werebear", img: "images/Werebear-Menu.png" },
   ];
 
   const handleSelect = (name: string) => setSelectedCharacter(name);
