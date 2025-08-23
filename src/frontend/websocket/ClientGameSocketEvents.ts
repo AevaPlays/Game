@@ -3,7 +3,7 @@ import { PlayerRenderingService } from "../services/PlayerRenderingService";
 import { ResourceRenderingService } from "../services/ResourceRenderingService";
 import { InventoryRenderingService } from "../services/InventoryRenderingService";
 
-const SERVER_URL = "http://localhost:9001";
+const SERVER_URL = undefined; //this will default to window.location 
 export class ClientGameSocketEvents {
   private socket: Socket;
   // Services are now nullable and initialized later
