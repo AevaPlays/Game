@@ -29,7 +29,6 @@ export function registerServerGameSocketEvents(io: Server): void {
 
   // These variables need to be 'let' because their values change
   let gameStarted = false;
-  let isGamePaused = false;
   let resourceSpawnLoopStarted = false;
   let resourceSpawnInterval: NodeJS.Timeout | null = null;
   let gameStateInterval: NodeJS.Timeout | null = null;
@@ -44,6 +43,9 @@ export function registerServerGameSocketEvents(io: Server): void {
         const playerId =
           typeof data?.playerId === "number" ? data.playerId : Date.now() + Math.random();
         socketPlayerMap.set(socket.id, playerId);
+
+        // Send the player their ID - so can be later used for disbaling UI buttons based on the player ID
+        socket.emit("player_id", { playerId });
 
         const newPlayer = playerLogicService.addPlayer(data?.characterType || "Wizard", playerId);
         io.emit("player_created", { player: newPlayer });
@@ -62,7 +64,7 @@ export function registerServerGameSocketEvents(io: Server): void {
         // Start resource spawning loop only after game started
         if (!resourceSpawnLoopStarted) {
           resourceSpawnInterval = setInterval(() => {
-            if (isGamePaused) return;
+            if (playerLogicService.getIsGamePaused()) return;
             const activeResources = resourceLogicService.getActiveResources();
             if (activeResources.length < 8) {
               resourceManager.update(); // ResourceManager handles spawning new resources
@@ -76,7 +78,7 @@ export function registerServerGameSocketEvents(io: Server): void {
 
         if (!gameStateInterval) {
           gameStateInterval = setInterval(() => {
-            if (isGamePaused) return;
+            if (playerLogicService.getIsGamePaused()) return;
             io.emit("game_state_updated", { gameState: playerLogicService.getGameState() });
           }, 1000 / 60); // Broadcast state 60 times per second
         }
@@ -91,20 +93,35 @@ export function registerServerGameSocketEvents(io: Server): void {
     });
     // Handler for game_pause event
     socket.on("game_pause", (data) => {
-      if (!gameStarted || isGamePaused) return;
-      console.log("game_pause received from:", data);
-      isGamePaused = true;
-      io.emit("game_paused_ack", { by: socket.id, ts: Date.now() });
-      console.log("Game paused.");
+      const playerId = socketPlayerMap.get(socket.id);
+      if (!playerId) {
+        // Player not found for this socket, cannot pause
+        return;
+      }
+
+      // playerLogicService now manages the paused state
+      if (playerLogicService.pauseGame(playerId)) {
+        console.log("Game paused by player:", data);
+        io.emit("game_paused", { pausedBy: playerId, ts: Date.now() });
+      }
     });
 
-    //Handler for game_resume event
+    // Handler for game_resume event
     socket.on("game_resume", (data) => {
-      if (!gameStarted || !isGamePaused) return;
-      console.log("game_resume received from:", data);
-      isGamePaused = false;
-      io.emit("game_resumed_ack", { by: socket.id, ts: Date.now() });
-      console.log("Game resumed.");
+      const playerId = socketPlayerMap.get(socket.id);
+      if (!playerId) {
+        // Player not found for this socket, cannot resume
+        return;
+      }
+
+      // playerLogicService checks if this player is allowed to resume
+      if (playerLogicService.resumeGame(playerId)) {
+        console.log("Game resumed by player:", data);
+        io.emit("game_resumed", { by: playerId, ts: Date.now() });
+      } else {
+        // Optional: Let the specific client know their request failed
+        socket.emit("resume_failed", { reason: "Only the player who paused the game can resume." });
+      }
     });
 
     // Emits the current state of resources to all clients
@@ -115,7 +132,7 @@ export function registerServerGameSocketEvents(io: Server): void {
     }
 
     socket.on("player_input", (data) => {
-      if (!gameStarted || isGamePaused) return;
+      if (!gameStarted || playerLogicService.getIsGamePaused()) return;
 
       const mappedPlayerId = socketPlayerMap.get(socket.id);
       const { direction, isMoving } = data;
@@ -168,7 +185,6 @@ export function registerServerGameSocketEvents(io: Server): void {
         gameStateInterval = null;
       }
       gameStarted = false;
-      isGamePaused = false;
       // Clear resource spawn interval
       if (resourceSpawnInterval) {
         clearInterval(resourceSpawnInterval);

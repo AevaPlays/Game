@@ -7,6 +7,7 @@ import { Player, CharacterType } from "../../shared/types/PlayerTypes";
 export class PlayerRenderingService {
   private playerElements: Map<number, HTMLElement> = new Map();
   private container: HTMLElement;
+  private currentPlayerId: number | null = null;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -34,6 +35,14 @@ export class PlayerRenderingService {
         this.removePlayerElement(playerId);
       }
     });
+  }
+
+  public setCurrentPlayer(playerId: number): void {
+    this.currentPlayerId = playerId;
+  }
+
+  public getCurrentPlayerId(): number | null {
+    return this.currentPlayerId;
   }
 
   /**

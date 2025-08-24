@@ -16,6 +16,7 @@ export const GameTestComponent: React.FC = () => {
   const [isRunning, setIsRunning] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
+  const [pausedBy, setPausedBy] = useState<number | null>(null);
   const isPausedRef = useRef(isPaused);
   useEffect(() => {
     isPausedRef.current = isPaused;
@@ -69,6 +70,7 @@ export const GameTestComponent: React.FC = () => {
       resourceRenderingServiceRef.current,
       inventoryRenderingServiceRef.current
     );
+    clientSocketService.registerPauseHandlers(setIsPaused, setPausedBy);
 
     // Wire up InputService callback to socket
     inputServiceRef.current = new InputService(
@@ -99,7 +101,7 @@ export const GameTestComponent: React.FC = () => {
       statsServiceRef.current?.stopMeasuring();
       gameLoopServiceRef.current?.stop();
     };
-  }, [isMenuOpen, sendInputCallback]); // Effect now runs once on mount
+  }, [isMenuOpen, sendInputCallback]); // Effect runs once on mount
 
   // Handler for starting the game from the menu
   const handleMenuStart = (character: string) => {
@@ -135,12 +137,12 @@ export const GameTestComponent: React.FC = () => {
     }
   };
 
-  //Handler for the new pause button
+  // Handler for the pause button
   const handlePauseToggle = () => {
     if (!isRunning || !selectedCharacter) return;
 
     const newPausedState = !isPaused;
-    setIsPaused(newPausedState);
+    // Dont set state directly, rely on server event
     if (newPausedState) {
       clientSocketService.emitGamePause({
         characterType: selectedCharacter,
@@ -153,6 +155,9 @@ export const GameTestComponent: React.FC = () => {
       gameLoopServiceRef.current?.resume();
     }
   };
+
+  const currentPlayerId = playerRenderingServiceRef.current?.getCurrentPlayerId();
+  const canControlPause = !isPaused || (isPaused && pausedBy === currentPlayerId);
 
   const performanceStatus = StatsService.getPerformanceStatus(stats.fps);
 
@@ -205,14 +210,15 @@ export const GameTestComponent: React.FC = () => {
         </button>
         <button
           onClick={handlePauseToggle}
-          disabled={!isRunning}
+          disabled={!isRunning || !canControlPause}
           style={{
             padding: "10px 20px",
-            backgroundColor: !isRunning ? "#666" : isPaused ? "#007acc" : "#f0ad4e",
+            backgroundColor:
+              !isRunning || !canControlPause ? "#666" : isPaused ? "#007acc" : "#f0ad4e",
             color: "white",
             border: "none",
             borderRadius: "5px",
-            cursor: !isRunning ? "not-allowed" : "pointer",
+            cursor: !isRunning || !canControlPause ? "not-allowed" : "pointer",
           }}
         >
           {isPaused ? "⏯️ Resume" : "⏸️ Pause"}

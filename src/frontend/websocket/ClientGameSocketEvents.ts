@@ -3,25 +3,40 @@ import { PlayerRenderingService } from "../services/PlayerRenderingService";
 import { ResourceRenderingService } from "../services/ResourceRenderingService";
 import { InventoryRenderingService } from "../services/InventoryRenderingService";
 
-const SERVER_URL = undefined; //this will default to window.location 
+const SERVER_URL = undefined; //this will default to window.location
 export class ClientGameSocketEvents {
   private socket: Socket;
   // Services are now nullable and initialized later
   private playerRenderingService: PlayerRenderingService | null = null;
   private resourceRenderingService: ResourceRenderingService | null = null;
   private inventoryRenderingService: InventoryRenderingService | null = null;
+  private setPaused: ((isPaused: boolean) => void) | null = null;
+  private setPausedBy: ((pausedBy: number | null) => void) | null = null;
+  private localPlayerId: number | null = null; // Store player ID locally
 
   constructor() {
     // The constructor's only job is to establish the connection.
     // This happens the moment 'new ClientGameSocketEvents()' is called.
     this.socket = io(SERVER_URL, {
-        reconnectionAttempts: 5,
-        reconnectionDelay: 3000,
+      reconnectionAttempts: 5,
+      reconnectionDelay: 3000,
+    });
+
+    // Listen for the player_id event immediately upon connection.
+    this.socket.on("player_id", (data: { playerId: number }) => {
+      console.log(`[Client] Player ID received: ${data.playerId}`);
+      this.localPlayerId = data.playerId;
+
+      // If the rendering service is already registered, set the player ID immediately.
+      if (this.playerRenderingService) {
+        this.playerRenderingService.setCurrentPlayer(this.localPlayerId);
+        console.log(`[Client] Player ID set on rendering service: ${this.localPlayerId}`);
+      }
     });
   }
 
   /**
-   * NEW METHOD: Registers services and sets up event handlers that need them.
+   * Registers services and sets up event handlers that need them.
    * This is called later, after the game canvas is ready.
    */
   public registerServices(
@@ -32,7 +47,15 @@ export class ClientGameSocketEvents {
     this.playerRenderingService = playerRenderingService;
     this.resourceRenderingService = resourceRenderingService;
     this.inventoryRenderingService = inventoryRenderingService;
-    
+    // TODO: check later if this is really for race conditions or is redundant
+    // If the player ID was already received, set it on the rendering service now.
+    if (this.localPlayerId !== null && this.playerRenderingService) {
+      this.playerRenderingService.setCurrentPlayer(this.localPlayerId);
+      console.log(
+        `[Client] Player ID set on rendering service during registration: ${this.localPlayerId}`
+      );
+    }
+
     // Now that services are available, we can safely register the events.
     this.registerGameEvents();
   }
@@ -50,7 +73,15 @@ export class ClientGameSocketEvents {
     this.socket.disconnect();
   }
 
-    /**
+  public registerPauseHandlers(
+    setPaused: (isPaused: boolean) => void,
+    setPausedBy: (pausedBy: number | null) => void
+  ) {
+    this.setPaused = setPaused;
+    this.setPausedBy = setPausedBy;
+  }
+
+  /**
    * Emit game_start event to server with characterType only
    */
   public emitGameStart(data: { characterType: string }): void {
@@ -93,6 +124,18 @@ export class ClientGameSocketEvents {
     // Optionally handle move rejections
     this.socket.on("move_rejected", (data) => {
       console.warn("Move rejected:", data);
+    });
+
+    this.socket.on("game_paused", (data: { pausedBy: number }) => {
+      console.log(`Game paused by ${data.pausedBy}`);
+      if (this.setPaused) this.setPaused(true);
+      if (this.setPausedBy) this.setPausedBy(data.pausedBy);
+    });
+
+    this.socket.on("game_resumed", () => {
+      console.log(`Game resumed`);
+      if (this.setPaused) this.setPaused(false);
+      if (this.setPausedBy) this.setPausedBy(null);
     });
 
     this.socket.on("resources_updated", (data) => {

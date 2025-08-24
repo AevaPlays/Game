@@ -13,11 +13,10 @@ export class PlayerLogicService {
   private players: Map<number, Player> = new Map();
   private gridService: GridService;
   private resourceLogicService: ResourceLogicService;
+  private isGamePaused = false;
+  private pausingPlayerId: number | null = null;
 
-  constructor(
-    gridService: GridService,
-    resourceLogicService: ResourceLogicService
-  ) {
+  constructor(gridService: GridService, resourceLogicService: ResourceLogicService) {
     this.gridService = gridService;
     this.resourceLogicService = resourceLogicService;
   }
@@ -102,6 +101,37 @@ export class PlayerLogicService {
     const removed = this.players.delete(playerId);
     console.log(`[Server] Player ${playerId} removed:`, removed);
     return removed;
+  }
+
+  /**
+   * Pauses the game and records which player initiated the pause.
+   */
+  public pauseGame(playerId: number): boolean {
+    if (this.isGamePaused) {
+      return false; // Game is already paused
+    }
+    this.isGamePaused = true;
+    this.pausingPlayerId = playerId; // Record the player who paused
+    console.log(`PlayerLogicService: Game paused by ${playerId}.`);
+    return true;
+  }
+
+  /**
+   * Resumes the game, but only if the correct player requests it.
+   */
+  public resumeGame(playerId: number): boolean {
+    // Fail if the game isn't paused OR if a different player tries to resume
+    if (!this.isGamePaused || this.pausingPlayerId !== playerId) {
+      return false;
+    }
+    this.isGamePaused = false;
+    this.pausingPlayerId = null; // Clear the pausing player
+    console.log(`PlayerLogicService: Game resumed by ${playerId}.`);
+    return true;
+  }
+
+  public getIsGamePaused(): boolean {
+    return this.isGamePaused;
   }
 
   /**
