@@ -18,6 +18,7 @@ export const GameTestComponent: React.FC = () => {
   const [isPaused, setIsPaused] = useState(false);
   const [pausedBy, setPausedBy] = useState<number | null>(null);
   const isPausedRef = useRef(isPaused);
+
   useEffect(() => {
     isPausedRef.current = isPaused;
   }, [isPaused]);
@@ -41,6 +42,21 @@ export const GameTestComponent: React.FC = () => {
     [] // No dependency on isPaused, relies on isPausedRef
   );
 
+  // A generic cleanup function to reset the game state immediately
+  const resetGameState = useCallback(() => {
+    playerRenderingServiceRef.current?.cleanup();
+    resourceRenderingServiceRef.current?.cleanup?.();
+    inventoryRenderingServiceRef.current?.cleanup?.();
+    inputServiceRef.current?.cleanup?.();
+    statsServiceRef.current?.stopMeasuring();
+    gameLoopServiceRef.current?.stop();
+    setIsRunning(false);
+    setIsPaused(false);
+    setPausedBy(null);
+    setMenuStep("mode");
+    setIsMenuOpen(true);
+  }, []); // Empty dependency array, this function is stable
+
   useEffect(() => {
     // Listen for socket connection status
     clientSocketService.onConnect(() => {
@@ -50,8 +66,31 @@ export const GameTestComponent: React.FC = () => {
 
     clientSocketService.onDisconnect(() => {
       setIsConnected(false);
-      console.log("Disconnected from WebSocket server");
+      console.log("Disconnected from WebSocket server. Cleaning up immediately.");
+      resetGameState(); // Call the cleanup function directly, no timeout needed.
     });
+
+    // Clean up listeners when the component unmounts
+    return () => {
+      clientSocketService.onDisconnect(() => {}); // Deregister listener
+    };
+  }, [resetGameState]);
+
+  useEffect(() => {
+    /** This ensures that when the user closes or refreshes the tab,
+     * we explicitly tell the server we are disconnecting.
+     * This allows the server to clean up the player state immediately.
+     */
+    const handleBeforeUnload = () => {
+      clientSocketService.disconnect();
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+
+    // Cleanup the event listener when the component unmounts
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
   }, []);
 
   useEffect(() => {
@@ -125,14 +164,7 @@ export const GameTestComponent: React.FC = () => {
         characterType: selectedCharacter,
       });
       setTimeout(() => {
-        playerRenderingServiceRef.current?.cleanup();
-        resourceRenderingServiceRef.current?.cleanup?.();
-        inventoryRenderingServiceRef.current?.cleanup?.();
-        inputServiceRef.current?.cleanup?.();
-        setIsRunning(false);
-        setIsPaused(false);
-        setMenuStep("mode");
-        setIsMenuOpen(true);
+        resetGameState();
       }, 100); // 100ms delay to allow socket event to transmit
     }
   };
