@@ -98,7 +98,7 @@ export const GameTestComponent: React.FC = () => {
       inputServiceRef.current?.cleanup();
       statsServiceRef.current?.stopMeasuring();
       gameLoopServiceRef.current?.stop();
-    };
+    }
   }, [isMenuOpen, sendInputCallback]); // Effect now runs once on mount
 
   // Handler for starting the game from the menu
@@ -162,17 +162,48 @@ export const GameTestComponent: React.FC = () => {
   }
 
   // Game UI
-  return (
+return (
+  <div
+    style={{
+      display: "flex",
+      flexDirection: "row",
+      gap: "20px",
+      padding: "20px",
+      backgroundColor: "#1a1a1a",
+      minHeight: "100vh",
+      color: "white",
+    }}
+  >
+      {/*Inventory*/}
+    <div
+      style={{
+        width: "300px",
+        height: "908px",
+        backgroundColor: "#424242ff",
+        borderRadius: "8px",
+        boxShadow: "0 4px 12px rgba(0,0,0,0.5)",
+        padding: "10px",
+        display: "flex",
+        justifyContent: "flex-start",
+        alignItems: "flex-start",
+        fontWeight: "bold",
+        fontSize: "16px",
+        flexDirection: "column",
+      }}
+    >
+      <h2 style={{ alignSelf: "center" }}>Inventory</h2>
+      <p>Apples: </p>
+      <p>Money bags: </p>
+      <p>_____________________</p>
+      <p>Total Points: </p>
+    </div>
     <div
       style={{
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
         gap: "20px",
-        padding: "20px",
-        backgroundColor: "#1a1a1a",
-        minHeight: "100vh",
-        color: "white",
+        flexGrow: 1,
       }}
     >
       <h1>🎮 Game Engine Test</h1>
@@ -277,5 +308,32 @@ export const GameTestComponent: React.FC = () => {
         />
       </div>
     </div>
+
+    {/*Leaderboard */}
+    <div
+      style={{
+        width: "300px",
+        height: "908px",
+        backgroundColor: "#424242ff",
+        borderRadius: "8px",
+        boxShadow: "0 4px 12px rgba(0,0,0,0.5)",
+        padding: "10px",
+        display: "flex",
+        justifyContent: "flex-start",
+        alignItems: "flex-start",
+        fontWeight: "bold",
+        fontSize: "16px",
+        flexDirection: "column",
+      }}
+    >
+      <h2 style={{ alignSelf: "center" }}>Leaderboard</h2>
+      <p>1. Player</p>
+      <p>2. Player</p>
+      <p>3. Player</p>
+      <p>4. Player</p>
+      <p>5. Player</p>
+      <p>6. Player</p>
+    </div>
+  </div>
   );
 };

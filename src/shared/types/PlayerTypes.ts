@@ -28,8 +28,8 @@ export const AVAILABLE_CHARACTERS = [
   "Knight",
   "Archer",
   "Warrior",
-  "Mage",
-  "Rogue",
+  "Cleric",
+  "Werebear",
 ] as const;
 
 export type CharacterType = (typeof AVAILABLE_CHARACTERS)[number];
