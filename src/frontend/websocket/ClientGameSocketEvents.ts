@@ -2,6 +2,7 @@ import { io, Socket } from "socket.io-client";
 import { PlayerRenderingService } from "../services/PlayerRenderingService";
 import { ResourceRenderingService } from "../services/ResourceRenderingService";
 import { InventoryRenderingService } from "../services/InventoryRenderingService";
+import { CharacterType } from "../../shared/types/PlayerTypes";
 
 const SERVER_URL = undefined; //this will default to window.location
 export class ClientGameSocketEvents {
@@ -13,6 +14,8 @@ export class ClientGameSocketEvents {
   private setPaused: ((isPaused: boolean) => void) | null = null;
   private setPausedBy: ((pausedBy: number | null) => void) | null = null;
   private localPlayerId: number | null = null; // Store player ID locally
+  private roomCode: string | null = null;
+  private characterType: CharacterType | null = null;
 
   constructor() {
     // The constructor's only job is to establish the connection.
@@ -32,6 +35,18 @@ export class ClientGameSocketEvents {
         this.playerRenderingService.setCurrentPlayer(this.localPlayerId);
         console.log(`[Client] Player ID set on rendering service: ${this.localPlayerId}`);
       }
+    });
+
+    this.socket.on("room_created", (data: { roomCode: string }) => {
+      this.roomCode = data.roomCode;
+      console.log(`[Client] Room created with code: ${this.roomCode}`);
+      // The UI can listen for this event to display the room code
+    });
+
+    this.socket.on("join_error", (data: { message: string }) => {
+      console.error(`[Client] Failed to join room: ${data.message}`);
+      // You should display this error to the user
+      alert(`Error: ${data.message}`);
     });
   }
 
@@ -69,6 +84,13 @@ export class ClientGameSocketEvents {
   public onDisconnect(callback: () => void) {
     this.socket.on("disconnect", callback);
   }
+  public on(eventName: string, callback: (data: any) => void) {
+    this.socket.on(eventName, callback);
+  }
+
+  public off(eventName: string, callback: (data: any) => void) {
+    this.socket.off(eventName, callback);
+  }
   public disconnect() {
     this.socket.disconnect();
   }
@@ -81,27 +103,55 @@ export class ClientGameSocketEvents {
     this.setPausedBy = setPausedBy;
   }
 
+  public joinGame(data: {
+    mode: "host" | "join";
+    roomCode?: string;
+    characterType: CharacterType;
+  }): void {
+    if (data.mode === "join" && data.roomCode) {
+      this.roomCode = data.roomCode;
+    }
+    this.characterType = data.characterType;
+    this.socket.emit("join_game", data);
+  }
+
   /**
-   * Emit game_start event to server with characterType only
+   * Emit game_start event to server
    */
-  public emitGameStart(data: { characterType: string }): void {
-    this.socket.emit("game_start", data);
+  public emitGameStart(): void {
+    if (this.roomCode) {
+      this.socket.emit("game_start", { roomCode: this.roomCode });
+    } else {
+      console.error("Cannot start game, not in a room.");
+    }
   }
 
   /**
    * Emit game_stopped event to server
    */
-  public emitGameStopped(data: { characterType: string }): void {
-    this.socket.emit("game_stopped", data);
+  public emitGameStopped(): void {
+    if (this.roomCode) {
+      this.socket.emit("game_stopped", { roomCode: this.roomCode });
+    } else {
+      console.error("Cannot stop game, not in a room.");
+    }
   }
   // Emit game pause event
-  public emitGamePause(data: { characterType: string }): void {
-    this.socket.emit("game_pause", data);
+  public emitGamePause(): void {
+    if (this.roomCode) {
+      this.socket.emit("game_pause", { roomCode: this.roomCode });
+    } else {
+      console.error("Cannot pause game, not in a room.");
+    }
   }
 
   // Emit game resume event
-  public emitGameResume(data: { characterType: string }): void {
-    this.socket.emit("game_resume", data);
+  public emitGameResume(): void {
+    if (this.roomCode) {
+      this.socket.emit("game_resume", { roomCode: this.roomCode });
+    } else {
+      console.error("Cannot resume game, not in a room.");
+    }
   }
 
   private registerGameEvents(): void {
@@ -118,6 +168,33 @@ export class ClientGameSocketEvents {
     this.socket.on("game_state_updated", (data) => {
       if (data.gameState && data.gameState.players && this.playerRenderingService) {
         this.playerRenderingService.renderPlayers(data.gameState.players);
+      }
+    });
+
+    this.socket.on("player_created", (data) => {
+      if (data.player && this.playerRenderingService) {
+        this.playerRenderingService.createPlayerElement(data.player);
+      }
+    });
+
+    this.socket.on("player_joined", (data) => {
+      if (data.player && this.playerRenderingService) {
+        console.log("[Client] Another player joined:", data.player);
+        this.playerRenderingService.createPlayerElement(data.player);
+      }
+    });
+
+    this.socket.on("lobby_state", (data) => {
+      if (data.players && this.playerRenderingService) {
+        console.log("[Client] Received lobby state:", data.players);
+        this.playerRenderingService.renderPlayers(data.players);
+      }
+    });
+
+    this.socket.on("player_left", (data) => {
+      if (data.playerId && this.playerRenderingService) {
+        console.log("[Client] Player left:", data.playerId);
+        this.playerRenderingService.removePlayerElement(data.playerId);
       }
     });
 
@@ -150,13 +227,6 @@ export class ClientGameSocketEvents {
         // Assume totalScore is available in data or calculate from inventory
         const totalScore = data.totalScore || 0;
         this.inventoryRenderingService.renderInventory(data.inventory, totalScore);
-      }
-    });
-
-    // Handle new player creation from server
-    this.socket.on("player_created", (data) => {
-      if (data.player && this.playerRenderingService) {
-        this.playerRenderingService.createPlayerElement(data.player);
       }
     });
   }
