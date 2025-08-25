@@ -1,20 +1,39 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { clientSocketService } from "../frontend/websocket/ClientGameSocketEvents";
+import { CharacterType } from "../shared/types/PlayerTypes";
 
 interface MenuContainerProps {
-  onStart: (character: string, mode: "host" | "join", roomCode?: string) => void;
+  onStart: (character: CharacterType, mode: "host" | "join", roomCode?: string) => void;
   initialStep?: "mode" | "join" | "select" | "lobby";
 }
 
 interface Character {
-  name: string;
+  name: CharacterType;
   img: string;
 }
 
 export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialStep = "mode" }) => {
   const [step, setStep] = useState<"mode" | "join" | "select" | "lobby">(initialStep);
-  const [selectedCharacter, setSelectedCharacter] = useState<string | null>(null);
+  const [selectedCharacter, setSelectedCharacter] = useState<CharacterType | null>(null);
   const [mode, setMode] = useState<"host" | "join" | null>(null);
   const [roomCode, setRoomCode] = useState<string>("");
+  const [displayRoomCode, setDisplayRoomCode] = useState<string>("Generating...");
+
+  useEffect(() => {
+    const handleRoomCreated = (data: { roomCode: string }) => {
+      setDisplayRoomCode(data.roomCode);
+      setRoomCode(data.roomCode); // Also set the join room code
+    };
+
+    clientSocketService.onConnect(() => {
+      console.log("Socket connected for menu.");
+    });
+    clientSocketService.on("room_created", handleRoomCreated);
+
+    return () => {
+      clientSocketService.off("room_created", handleRoomCreated);
+    };
+  }, []);
 
   const characters: Character[] = [
     { name: "Wizard", img: "images/Wizard-Menu.png" },
@@ -25,7 +44,7 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
     { name: "Werebear", img: "images/Werebear-Menu.png" },
   ];
 
-  const handleSelect = (name: string) => setSelectedCharacter(name);
+  const handleSelect = (name: CharacterType) => setSelectedCharacter(name);
 
   const basePopupStyle: React.CSSProperties = {
     background: "#222",
@@ -169,7 +188,7 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
               borderRadius: "6px",
             }}
           >
-            Room: <strong>{mode === "join" ? roomCode : "RoomCodeHere"}</strong>
+            Room: <strong>{mode === "join" ? roomCode : displayRoomCode}</strong>
           </div>
           <h2>Choose Your Character</h2>
           <p>Select who you want to play as:</p>
@@ -223,7 +242,16 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
               fontSize: "16px",
               cursor: selectedCharacter ? "pointer" : "not-allowed",
             }}
-            onClick={() => selectedCharacter && setStep("lobby")}
+            onClick={() => {
+              if (selectedCharacter && mode) {
+                clientSocketService.joinGame({
+                  mode,
+                  characterType: selectedCharacter,
+                  roomCode: mode === "join" ? roomCode : undefined,
+                });
+                setStep("lobby");
+              }
+            }}
             disabled={!selectedCharacter}
           >
             Continue
@@ -232,7 +260,16 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
       )}
 
       {step === "lobby" && (
-        <div style={basePopupStyle}>
+        <div
+          style={{
+            textAlign: "center",
+            background: "rgba(0, 0, 0, 0.8)",
+            padding: "30px",
+            borderRadius: "12px",
+            width: "100%",
+            maxWidth: "450px",
+          }}
+        >
           <div
             style={{
               position: "absolute",
@@ -243,41 +280,20 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
               borderRadius: "6px",
             }}
           >
-            Room: <strong>{mode === "join" ? roomCode : "RoomCodeHere"}</strong>
+            Room: <strong>{mode === "join" ? roomCode : displayRoomCode}</strong>
           </div>
           <h2>Game Lobby</h2>
           <p>
-            Mode: <strong>{mode}</strong>
+            Waiting for the host to start the game.
+            <br />
+            Share the room code with your friends!
           </p>
-          <p>
-            Character: <strong>{selectedCharacter}</strong>
-          </p>
-          <div
-            style={{
-              marginTop: "30px",
-              background: "#333",
-              borderRadius: "8px",
-              padding: "20px",
-              width: "100%",
-              maxWidth: "600px",
-              minHeight: "200px",
-              textAlign: "left",
-              overflowY: "auto",
-            }}
-          >
-            <h3 style={{ marginTop: 0 }}>Players in Lobby:</h3>
-            <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
-              <li>You ({selectedCharacter})</li>
-              <li style={{ opacity: 0.5 }}>Waiting for other players...</li>
-            </ul>
-          </div>
           <button
             style={{
-              marginTop: "40px",
-              padding: "12px 32px",
-              background: "#00aa00",
-              color: "white",
+              padding: "12px 24px",
               border: "none",
+              background: "#4CAF50",
+              color: "white",
               borderRadius: "6px",
               fontSize: "16px",
               cursor: "pointer",
