@@ -8,11 +8,13 @@ import { InputService } from "@/frontend/services/InputService";
 import { InventoryRenderingService } from "@/frontend/services/InventoryRenderingService";
 import { MenuContainer } from "./Menu";
 import { GameLoopService } from "@/frontend/services/GameLoopService";
+import { CharacterType } from "@/shared/types/PlayerTypes";
 
 export const GameTestComponent: React.FC = () => {
-  const [selectedCharacter, setSelectedCharacter] = useState<string | null>(null);
+  const [selectedCharacter, setSelectedCharacter] = useState<CharacterType | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(true);
   const [menuStep, setMenuStep] = useState<"mode" | "join" | "select" | "lobby">("mode");
+  const [mode, setMode] = useState<"host" | "join" | null>(null);
   const [isRunning, setIsRunning] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
@@ -143,8 +145,9 @@ export const GameTestComponent: React.FC = () => {
   }, [isMenuOpen, sendInputCallback]); // Effect runs once on mount
 
   // Handler for starting the game from the menu
-  const handleMenuStart = (character: string) => {
+  const handleMenuStart = (character: CharacterType, gameMode: "host" | "join") => {
     setSelectedCharacter(character);
+    setMode(gameMode);
     setIsMenuOpen(false);
   };
 
@@ -218,20 +221,22 @@ export const GameTestComponent: React.FC = () => {
         {isConnected ? "🟢 Connected" : "🔴 Disconnected"} - {selectedCharacter}
       </div>
       <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-        <button
-          onClick={handleStart}
-          disabled={isRunning}
-          style={{
-            padding: "10px 20px",
-            backgroundColor: isRunning ? "#666" : "#00aa00",
-            color: "white",
-            border: "none",
-            borderRadius: "5px",
-            cursor: isRunning ? "not-allowed" : "pointer",
-          }}
-        >
-          {isRunning ? "▶️ Running" : "▶️ Start Game"}
-        </button>
+        {mode === "host" && (
+          <button
+            onClick={handleStart}
+            disabled={isRunning}
+            style={{
+              padding: "10px 20px",
+              backgroundColor: isRunning ? "#666" : "#00aa00",
+              color: "white",
+              border: "none",
+              borderRadius: "5px",
+              cursor: isRunning ? "not-allowed" : "pointer",
+            }}
+          >
+            {isRunning ? "▶️ Running" : "▶️ Start Game"}
+          </button>
+        )}
         <button
           onClick={handlePauseToggle}
           disabled={!isRunning || !canControlPause}
