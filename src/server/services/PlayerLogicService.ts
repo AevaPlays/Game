@@ -1,7 +1,7 @@
 import { Player, CharacterType } from "../../shared/types/PlayerTypes";
 import { ResourceType } from "../../shared/types/ResourceTypes";
 import { GridUtils } from "../../utils/GridUtils.ts";
-
+import { getIO } from "../websocket/wsServer";
 import { addResourceToPlayer, getInventorySummary } from "../../shared/gameLogic/playerUtils";
 import { GridService } from "./GridService.ts";
 import { ResourceLogicService } from "./ResourceLogicService.ts";
@@ -161,7 +161,7 @@ export class PlayerLogicService {
         if (newGridPos.y > 0) newGridPos.y--;
         break;
       case "down":
-        if (newGridPos.y < height) newGridPos.y++;
+        if (newGridPos.y < height - 1) newGridPos.y++;
         break;
       case "left":
         if (newGridPos.x > 0) newGridPos.x--;
@@ -217,7 +217,7 @@ export class PlayerLogicService {
       // Remove the resource from map
       this.resourceLogicService.removeResource(resourceId);
 
-      // Get inventory summary for detailed logging
+      // Get inventory summary for detailed logging and broadcasting
       const inventorySummary = this.getPlayerInventorySummary(playerId);
       const inventoryString = inventorySummary
         .map((item) => `${item.config.symbol} ${item.config.name}: ${item.count}`)
@@ -228,6 +228,22 @@ export class PlayerLogicService {
       );
       console.log(`Total score: ${updatedPlayer.score}`);
       console.log(`Inventory: ${inventoryString || "Empty"}`);
+
+      // Emit inventory update to the specific player
+      const io = getIO();
+      const playerSocket = [...io.sockets.sockets.values()].find(
+        (socket) => socket.data.playerId === playerId
+      );
+
+      if (playerSocket) {
+        playerSocket.emit("inventory_updated", {
+          inventory: inventorySummary,
+          totalScore: updatedPlayer.score,
+        });
+      }
+
+      // Broadcast leaderboard update to all players
+      io.emit("leaderboard_updated", { players: this.getPlayers() });
     }
   }
 

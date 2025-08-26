@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { setupGameContainer } from "../frontend/utils/setupGameContainer";
 import { PlayerRenderingService } from "../frontend/services/PlayerRenderingService";
-import { clientSocketService } from "../frontend/websocket/ClientGameSocketEvents";
-import { StatsService, FpsData } from "../frontend/services/StatsService";
 import { ResourceRenderingService } from "@/frontend/services/ResourceRenderingService";
-import { InputService } from "@/frontend/services/InputService";
 import { InventoryRenderingService } from "@/frontend/services/InventoryRenderingService";
+import { LeaderboardRenderingService } from "@/frontend/services/LeaderboardRenderingService";
+import { clientSocketService } from "../frontend/websocket/ClientGameSocketEvents";
+import { StatsService, FpsData } from "@/frontend/services/StatsService";
+import { InputService } from "@/frontend/services/InputService";
 import { MenuContainer } from "./Menu";
 import { GameLoopService } from "@/frontend/services/GameLoopService";
 
@@ -23,30 +24,38 @@ export const GameTestComponent: React.FC = () => {
     isPausedRef.current = isPaused;
   }, [isPaused]);
 
-  const containerRef = useRef<HTMLDivElement>(null);
+  // --- Container refs ---
+  const gameContainerRef = useRef<HTMLDivElement>(null);
+  const inventoryContainerRef = useRef<HTMLDivElement>(null);
+  const leaderboardContainerRef = useRef<HTMLDivElement>(null);
+
+  // --- Service refs ---
   const playerRenderingServiceRef = useRef<PlayerRenderingService | null>(null);
   const resourceRenderingServiceRef = useRef<ResourceRenderingService | null>(null);
   const inventoryRenderingServiceRef = useRef<InventoryRenderingService | null>(null);
+  const leaderboardRenderingServiceRef = useRef<LeaderboardRenderingService | null>(null);
   const inputServiceRef = useRef<InputService | null>(null);
   const gameLoopServiceRef = useRef<GameLoopService | null>(null);
-  const [stats, setStats] = useState<FpsData>({ fps: 0, lastUpdate: 0 });
   const statsServiceRef = useRef<StatsService | null>(null);
 
-  // useCallback to prevent stale isPaused state in the input handler
+  const [stats, setStats] = useState<FpsData>({ fps: 0, lastUpdate: 0 });
+
+  // --- Input callback ---
   const sendInputCallback = useCallback(
     (direction: string | null, isMoving: boolean) => {
       if (!isPausedRef.current && direction) {
         clientSocketService.sendPlayerInput(direction, isMoving);
       }
     },
-    [] // No dependency on isPaused, relies on isPausedRef
+    []
   );
 
-  // A generic cleanup function to reset the game state immediately
+  // --- Reset game state ---
   const resetGameState = useCallback(() => {
     playerRenderingServiceRef.current?.cleanup();
     resourceRenderingServiceRef.current?.cleanup?.();
     inventoryRenderingServiceRef.current?.cleanup?.();
+    leaderboardRenderingServiceRef.current?.cleanup?.();
     inputServiceRef.current?.cleanup?.();
     statsServiceRef.current?.stopMeasuring();
     gameLoopServiceRef.current?.stop();
@@ -55,264 +64,270 @@ export const GameTestComponent: React.FC = () => {
     setPausedBy(null);
     setMenuStep("mode");
     setIsMenuOpen(true);
-  }, []); // Empty dependency array, this function is stable
+  }, []);
 
+  // --- WebSocket connection ---
   useEffect(() => {
-    // Listen for socket connection status
-    clientSocketService.onConnect(() => {
-      setIsConnected(true);
-      console.log("Connected to WebSocket server");
-    });
-
+    clientSocketService.onConnect(() => setIsConnected(true));
     clientSocketService.onDisconnect(() => {
       setIsConnected(false);
-      console.log("Disconnected from WebSocket server. Cleaning up immediately.");
-      resetGameState(); // Call the cleanup function directly, no timeout needed.
+      resetGameState();
     });
-
-    // Clean up listeners when the component unmounts
-    return () => {
-      clientSocketService.onDisconnect(() => {}); // Deregister listener
-    };
+    return () => clientSocketService.onDisconnect(() => {});
   }, [resetGameState]);
 
   useEffect(() => {
-    /** This ensures that when the user closes or refreshes the tab,
-     * we explicitly tell the server we are disconnecting.
-     * This allows the server to clean up the player state immediately.
-     */
-    const handleBeforeUnload = () => {
-      clientSocketService.disconnect();
-    };
-
+    const handleBeforeUnload = () => clientSocketService.disconnect();
     window.addEventListener("beforeunload", handleBeforeUnload);
-
-    // Cleanup the event listener when the component unmounts
-    return () => {
-      window.removeEventListener("beforeunload", handleBeforeUnload);
-    };
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, []);
 
+  // --- Initialize game & services ---
   useEffect(() => {
-    if (isMenuOpen || !containerRef.current) return;
+    if (isMenuOpen || !gameContainerRef.current || !inventoryContainerRef.current || !leaderboardContainerRef.current)
+      return;
 
-    setupGameContainer(containerRef.current, { width: 800, height: 600 });
+    setupGameContainer(gameContainerRef.current, { width: 800, height: 600 });
 
     // Initialize rendering services
-    playerRenderingServiceRef.current = new PlayerRenderingService(containerRef.current);
-    resourceRenderingServiceRef.current = new ResourceRenderingService(containerRef.current);
-    inventoryRenderingServiceRef.current = new InventoryRenderingService(containerRef.current);
+    playerRenderingServiceRef.current = new PlayerRenderingService(gameContainerRef.current);
+    resourceRenderingServiceRef.current = new ResourceRenderingService(gameContainerRef.current);
+    inventoryRenderingServiceRef.current = new InventoryRenderingService(inventoryContainerRef.current);
+    leaderboardRenderingServiceRef.current = new LeaderboardRenderingService(leaderboardContainerRef.current);
 
-    // Register rendering services with the singleton socket service
+    // Render initial empty states
+    inventoryRenderingServiceRef.current.renderInitialInventory();
+    leaderboardRenderingServiceRef.current.renderInitialLeaderboard();
+
+    // Register services safely (all non-null)
     clientSocketService.registerServices(
       playerRenderingServiceRef.current,
       resourceRenderingServiceRef.current,
-      inventoryRenderingServiceRef.current
+      inventoryRenderingServiceRef.current,
+      leaderboardRenderingServiceRef.current
     );
+
     clientSocketService.registerPauseHandlers(setIsPaused, setPausedBy);
 
-    // Wire up InputService callback to socket
-    inputServiceRef.current = new InputService(
-      containerRef.current,
-      (_playerId, direction, isMoving) => {
-        sendInputCallback(direction, isMoving);
-      }
+    // Input handling
+    inputServiceRef.current = new InputService(gameContainerRef.current, (_id, dir, moving) =>
+      sendInputCallback(dir, moving)
     );
 
-    // Initialize StatsService
-    statsServiceRef.current = new StatsService((newStats: FpsData) => {
-      setStats(newStats);
-    });
+    // Stats
+    statsServiceRef.current = new StatsService(setStats);
     statsServiceRef.current.startMeasuring();
 
-    // TODO: Initialize GameLoopService
-    gameLoopServiceRef.current = new GameLoopService(() => {
-      // The rendering loop is driven by requestAnimationFrame, but for now,
-      // the core logic is event-driven from the server.
-    });
+    // Game loop
+    gameLoopServiceRef.current = new GameLoopService(() => {});
     gameLoopServiceRef.current.start();
 
     return () => {
       playerRenderingServiceRef.current?.cleanup();
       resourceRenderingServiceRef.current?.cleanup();
       inventoryRenderingServiceRef.current?.cleanup();
+      leaderboardRenderingServiceRef.current?.cleanup();
       inputServiceRef.current?.cleanup();
       statsServiceRef.current?.stopMeasuring();
       gameLoopServiceRef.current?.stop();
     };
-  }, [isMenuOpen, sendInputCallback]); // Effect runs once on mount
+  }, [isMenuOpen, sendInputCallback]);
 
-  // Handler for starting the game from the menu
+  // --- Menu handlers ---
   const handleMenuStart = (character: string) => {
     setSelectedCharacter(character);
     setIsMenuOpen(false);
   };
-
   const handleStart = () => {
     if (!isRunning && selectedCharacter) {
-      clientSocketService.emitGameStart({
-        characterType: selectedCharacter,
-      });
+      clientSocketService.emitGameStart({ characterType: selectedCharacter });
       setIsRunning(true);
-      console.log("Sent game_start event to server", { selectedCharacter });
     }
   };
-
   const handleStop = () => {
     if (isRunning && selectedCharacter) {
-      clientSocketService.emitGameStopped({
-        characterType: selectedCharacter,
-      });
-      setTimeout(() => {
-        resetGameState();
-      }, 100); // 100ms delay to allow socket event to transmit
+      clientSocketService.emitGameStopped({ characterType: selectedCharacter });
+      setTimeout(resetGameState, 100);
     }
   };
-
-  // Handler for the pause button
   const handlePauseToggle = () => {
     if (!isRunning || !selectedCharacter) return;
-
     const newPausedState = !isPaused;
-    // Dont set state directly, rely on server event
     if (newPausedState) {
-      clientSocketService.emitGamePause({
-        characterType: selectedCharacter,
-      });
+      clientSocketService.emitGamePause({ characterType: selectedCharacter });
       gameLoopServiceRef.current?.pause();
     } else {
-      clientSocketService.emitGameResume({
-        characterType: selectedCharacter,
-      });
+      clientSocketService.emitGameResume({ characterType: selectedCharacter });
       gameLoopServiceRef.current?.resume();
     }
   };
 
   const currentPlayerId = playerRenderingServiceRef.current?.getCurrentPlayerId();
   const canControlPause = !isPaused || (isPaused && pausedBy === currentPlayerId);
-
   const performanceStatus = StatsService.getPerformanceStatus(stats.fps);
 
-  // Render menu or game UI based on state
-  if (isMenuOpen) {
-    return <MenuContainer onStart={handleMenuStart} initialStep={menuStep} />;
-  }
+  // --- Render ---
+  if (isMenuOpen) return <MenuContainer onStart={handleMenuStart} initialStep={menuStep} />;
 
-  // Game UI
   return (
     <div
       style={{
         display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        gap: "20px",
+        justifyContent: "space-between",
         padding: "20px",
-        backgroundColor: "#1a1a1a",
+        backgroundColor: "#121212",
         minHeight: "100vh",
         color: "white",
+        gap: "20px",
+        alignItems: "flex-start",
       }}
     >
-      <h1>🎮 Game Engine Test</h1>
+      {/* Inventory */}
       <div
+        ref={inventoryContainerRef}
+        className="inventory"
         style={{
-          padding: "5px 10px",
-          backgroundColor: isConnected ? "#00aa00" : "#aa0000",
-          color: "white",
-          borderRadius: "5px",
-          fontSize: "14px",
-          marginBottom: "10px",
-        }}
-      >
-        {isConnected ? "🟢 Connected" : "🔴 Disconnected"} - {selectedCharacter}
-      </div>
-      <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-        <button
-          onClick={handleStart}
-          disabled={isRunning}
-          style={{
-            padding: "10px 20px",
-            backgroundColor: isRunning ? "#666" : "#00aa00",
-            color: "white",
-            border: "none",
-            borderRadius: "5px",
-            cursor: isRunning ? "not-allowed" : "pointer",
-          }}
-        >
-          {isRunning ? "▶️ Running" : "▶️ Start Game"}
-        </button>
-        <button
-          onClick={handlePauseToggle}
-          disabled={!isRunning || !canControlPause}
-          style={{
-            padding: "10px 20px",
-            backgroundColor:
-              !isRunning || !canControlPause ? "#666" : isPaused ? "#007acc" : "#f0ad4e",
-            color: "white",
-            border: "none",
-            borderRadius: "5px",
-            cursor: !isRunning || !canControlPause ? "not-allowed" : "pointer",
-          }}
-        >
-          {isPaused ? "⏯️ Resume" : "⏸️ Pause"}
-        </button>
-        <button
-          onClick={handleStop}
-          disabled={!isRunning}
-          style={{
-            padding: "10px 20px",
-            backgroundColor: !isRunning ? "#666" : "#aa0000",
-            color: "white",
-            border: "none",
-            borderRadius: "5px",
-            cursor: !isRunning ? "not-allowed" : "pointer",
-          }}
-        >
-          ⏹️ Quit
-        </button>
-      </div>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
-          gap: "15px",
-          padding: "15px",
-          backgroundColor: "#333",
+          width: "220px",
+          backgroundColor: "#1e1e1e",
           borderRadius: "8px",
-          minWidth: "400px",
-          textAlign: "center",
-          fontFamily: "monospace",
+          padding: "20px",
+          color: "#e5e7eb",
+          fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
         }}
       >
-        <div>
-          <div style={{ fontSize: "12px", opacity: 0.7 }}>FPS</div>
-          <div
+        <h2
+          style={{
+            marginTop: 0,
+            textAlign: "center",
+            borderBottom: "1px solid #444",
+            paddingBottom: "10px",
+          }}
+        >
+          Inventory
+        </h2>
+      </div>
+
+      {/* Center Column */}
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "20px", flexGrow: 1 }}>
+        <h1>🎮 Game Engine Test</h1>
+        <div
+          style={{
+            padding: "5px 10px",
+            backgroundColor: isConnected ? "#00aa00" : "#aa0000",
+            color: "white",
+            borderRadius: "5px",
+            fontSize: "14px",
+            marginBottom: "10px",
+          }}
+        >
+          {isConnected ? "🟢 Connected" : "🔴 Disconnected"} - {selectedCharacter}
+        </div>
+        <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+          <button
+            onClick={handleStart}
+            disabled={isRunning}
             style={{
-              fontSize: "24px",
-              fontWeight: "bold",
-              color: performanceStatus.color,
+              padding: "10px 20px",
+              backgroundColor: isRunning ? "#666" : "#00aa00",
+              color: "white",
+              border: "none",
+              borderRadius: "5px",
+              cursor: isRunning ? "not-allowed" : "pointer",
             }}
           >
-            {stats.fps}
-          </div>
-          <div style={{ fontSize: "10px", color: performanceStatus.color }}>
-            {performanceStatus.status}
-          </div>
+            {isRunning ? "▶️ Running" : "▶️ Start Game"}
+          </button>
+          <button
+            onClick={handlePauseToggle}
+            disabled={!isRunning || !canControlPause}
+            style={{
+              padding: "10px 20px",
+              backgroundColor: !isRunning || !canControlPause ? "#666" : isPaused ? "#007acc" : "#f0ad4e",
+              color: "white",
+              border: "none",
+              borderRadius: "5px",
+              cursor: !isRunning || !canControlPause ? "not-allowed" : "pointer",
+            }}
+          >
+            {isPaused ? "⏯️ Resume" : "⏸️ Pause"}
+          </button>
+          <button
+            onClick={handleStop}
+            disabled={!isRunning}
+            style={{
+              padding: "10px 20px",
+              backgroundColor: !isRunning ? "#666" : "#aa0000",
+              color: "white",
+              border: "none",
+              borderRadius: "5px",
+              cursor: !isRunning ? "not-allowed" : "pointer",
+            }}
+          >
+            ⏹️ Quit
+          </button>
         </div>
-        <div>
-          <div style={{ fontSize: "12px", opacity: 0.7 }}>Character</div>
-          <div style={{ fontSize: "18px", fontWeight: "bold" }}>{selectedCharacter}</div>
-          <div style={{ fontSize: "10px", opacity: 0.7 }}>{selectedCharacter?.charAt(0)}</div>
-        </div>
-      </div>
-      <div style={{ position: "relative" }}>
+
+        {/* Stats & Info */}
         <div
-          ref={containerRef}
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
+            gap: "15px",
+            padding: "15px",
+            backgroundColor: "#333",
+            borderRadius: "8px",
+            width: "100%",
+            maxWidth: "500px",
+            textAlign: "center",
+            fontFamily: "monospace",
+          }}
+        >
+          <div>
+            <div style={{ fontSize: "12px", opacity: 0.7 }}>FPS</div>
+            <div style={{ fontSize: "24px", fontWeight: "bold", color: performanceStatus.color }}>{stats.fps}</div>
+            <div style={{ fontSize: "10px", color: performanceStatus.color }}>{performanceStatus.status}</div>
+          </div>
+          <div>
+            <div style={{ fontSize: "12px", opacity: 0.7 }}>Character</div>
+            <div style={{ fontSize: "18px", fontWeight: "bold" }}>{selectedCharacter}</div>
+            <div style={{ fontSize: "10px", opacity: 0.7 }}>{selectedCharacter?.charAt(0)}</div>
+          </div>
+        </div>
+
+        {/* Game Canvas */}
+        <div
+          ref={gameContainerRef}
           style={{
             border: "3px solid #555",
             borderRadius: "8px",
             boxShadow: "0 4px 12px rgba(0,0,0,0.5)",
           }}
         />
+      </div>
+
+      {/* Leaderboard */}
+      <div
+        ref={leaderboardContainerRef}
+        className="leaderboard"
+        style={{
+          width: "220px",
+          backgroundColor: "#1e1e1e",
+          borderRadius: "8px",
+          padding: "20px",
+          color: "#e5e7eb",
+          fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
+        }}
+      >
+        <h2
+          style={{
+            marginTop: 0,
+            textAlign: "center",
+            borderBottom: "1px solid #444",
+            paddingBottom: "10px",
+          }}
+        >
+          Leaderboard
+        </h2>
       </div>
     </div>
   );
