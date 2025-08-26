@@ -4,6 +4,7 @@ import { PlayerRenderingService } from "../frontend/services/PlayerRenderingServ
 import { ResourceRenderingService } from "@/frontend/services/ResourceRenderingService";
 import { InventoryRenderingService } from "@/frontend/services/InventoryRenderingService";
 import { LeaderboardRenderingService } from "@/frontend/services/LeaderboardRenderingService";
+import { TileRenderingService } from "@/frontend/services/TileRenderingService";
 import { clientSocketService } from "../frontend/websocket/ClientGameSocketEvents";
 import { StatsService, FpsData } from "@/frontend/services/StatsService";
 import { InputService } from "@/frontend/services/InputService";
@@ -30,6 +31,7 @@ export const GameTestComponent: React.FC = () => {
   const leaderboardContainerRef = useRef<HTMLDivElement>(null);
 
   // --- Service refs ---
+  const tileRenderingServiceRef = useRef<TileRenderingService | null>(null);
   const playerRenderingServiceRef = useRef<PlayerRenderingService | null>(null);
   const resourceRenderingServiceRef = useRef<ResourceRenderingService | null>(null);
   const inventoryRenderingServiceRef = useRef<InventoryRenderingService | null>(null);
@@ -52,6 +54,7 @@ export const GameTestComponent: React.FC = () => {
 
   // --- Reset game state ---
   const resetGameState = useCallback(() => {
+    tileRenderingServiceRef.current = null;
     playerRenderingServiceRef.current?.cleanup();
     resourceRenderingServiceRef.current?.cleanup?.();
     inventoryRenderingServiceRef.current?.cleanup?.();
@@ -87,29 +90,30 @@ export const GameTestComponent: React.FC = () => {
     if (isMenuOpen || !gameContainerRef.current || !inventoryContainerRef.current || !leaderboardContainerRef.current)
       return;
 
-    setupGameContainer(gameContainerRef.current, { width: 800, height: 600 });
+    setupGameContainer(gameContainerRef.current, { width: 828, height: 576 });
 
-    // Initialize rendering services
+    // --- Tile Rendering ---
+    tileRenderingServiceRef.current = new TileRenderingService(gameContainerRef.current);
+    tileRenderingServiceRef.current.renderFloor();
+
+    // --- Other Rendering Services ---
     playerRenderingServiceRef.current = new PlayerRenderingService(gameContainerRef.current);
     resourceRenderingServiceRef.current = new ResourceRenderingService(gameContainerRef.current);
     inventoryRenderingServiceRef.current = new InventoryRenderingService(inventoryContainerRef.current);
     leaderboardRenderingServiceRef.current = new LeaderboardRenderingService(leaderboardContainerRef.current);
 
-    // Render initial empty states
     inventoryRenderingServiceRef.current.renderInitialInventory();
     leaderboardRenderingServiceRef.current.renderInitialLeaderboard();
 
-    // Register services safely (all non-null)
     clientSocketService.registerServices(
       playerRenderingServiceRef.current,
       resourceRenderingServiceRef.current,
       inventoryRenderingServiceRef.current,
       leaderboardRenderingServiceRef.current
     );
-
     clientSocketService.registerPauseHandlers(setIsPaused, setPausedBy);
 
-    // Input handling
+    // Input
     inputServiceRef.current = new InputService(gameContainerRef.current, (_id, dir, moving) =>
       sendInputCallback(dir, moving)
     );
@@ -123,6 +127,7 @@ export const GameTestComponent: React.FC = () => {
     gameLoopServiceRef.current.start();
 
     return () => {
+      tileRenderingServiceRef.current = null;
       playerRenderingServiceRef.current?.cleanup();
       resourceRenderingServiceRef.current?.cleanup();
       inventoryRenderingServiceRef.current?.cleanup();
@@ -133,7 +138,7 @@ export const GameTestComponent: React.FC = () => {
     };
   }, [isMenuOpen, sendInputCallback]);
 
-  // --- Menu handlers ---
+  // --- Menu Handlers ---
   const handleMenuStart = (character: string) => {
     setSelectedCharacter(character);
     setIsMenuOpen(false);
@@ -222,6 +227,8 @@ export const GameTestComponent: React.FC = () => {
         >
           {isConnected ? "🟢 Connected" : "🔴 Disconnected"} - {selectedCharacter}
         </div>
+
+        {/* Buttons */}
         <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
           <button
             onClick={handleStart}
@@ -298,9 +305,10 @@ export const GameTestComponent: React.FC = () => {
         <div
           ref={gameContainerRef}
           style={{
-            border: "3px solid #555",
-            borderRadius: "8px",
             boxShadow: "0 4px 12px rgba(0,0,0,0.5)",
+            position: "relative",
+            width: "828px",
+            height: "624px",
           }}
         />
       </div>
