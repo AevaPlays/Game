@@ -60,7 +60,7 @@ export class PlayerRenderingService {
     element.style.width = "30px";
     element.style.height = "30px";
     element.style.borderRadius = "50%";
-    element.style.backgroundColor = this.getPlayerColor(player.charactername as CharacterType);
+    element.style.backgroundColor = this.getPlayerColor(player.charactername);
     element.style.border = "3px solid #333";
 
     // Center the element by subtracting half its size

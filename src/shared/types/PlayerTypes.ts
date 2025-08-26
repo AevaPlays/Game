@@ -8,7 +8,7 @@ export interface Position {
 
 export interface Player {
   id: number;
-  charactername: string;
+  charactername: CharacterType;
   position: Position;
   gridPosition: Position; // Grid coordinates (x,y)
   score: number;

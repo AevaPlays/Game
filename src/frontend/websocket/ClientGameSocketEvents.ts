@@ -2,7 +2,12 @@ import { io, Socket } from "socket.io-client";
 import { PlayerRenderingService } from "../services/PlayerRenderingService";
 import { ResourceRenderingService } from "../services/ResourceRenderingService";
 import { InventoryRenderingService } from "../services/InventoryRenderingService";
-import { CharacterType } from "../../shared/types/PlayerTypes";
+import { CharacterType, Player } from "../../shared/types/PlayerTypes";
+
+type GameStartedEventData = {
+  gameState: { players: Player[]; playerCount: number; timestamp: number };
+  actor: number;
+};
 
 const SERVER_URL = undefined; //this will default to window.location
 export class ClientGameSocketEvents {
@@ -154,9 +159,13 @@ export class ClientGameSocketEvents {
     }
   }
 
+  //Todo: update data and loggers for other event to include character name - same as game_started
   private registerGameEvents(): void {
     // Initial game state from server
-    this.socket.on("game_started", (data) => {
+    this.socket.on("game_started", (data: GameStartedEventData) => {
+      const host = data.gameState.players.find((p) => p.id === data.actor);
+      console.log(`Player ${host?.charactername} started the game`);
+
       if (data.gameState && data.gameState.players) {
         if (this.playerRenderingService) {
           this.playerRenderingService.renderPlayers(data.gameState.players);

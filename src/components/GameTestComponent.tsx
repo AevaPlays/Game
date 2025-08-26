@@ -150,9 +150,7 @@ export const GameTestComponent: React.FC = () => {
 
   const handleStart = () => {
     if (!isRunning && selectedCharacter) {
-      clientSocketService.emitGameStart({
-        characterType: selectedCharacter,
-      });
+      clientSocketService.emitGameStart();
       setIsRunning(true);
       console.log("Sent game_start event to server", { selectedCharacter });
     }
@@ -160,9 +158,7 @@ export const GameTestComponent: React.FC = () => {
 
   const handleStop = () => {
     if (isRunning && selectedCharacter) {
-      clientSocketService.emitGameStopped({
-        characterType: selectedCharacter,
-      });
+      clientSocketService.emitGameStopped();
       setTimeout(() => {
         resetGameState();
       }, 100); // 100ms delay to allow socket event to transmit
@@ -176,14 +172,10 @@ export const GameTestComponent: React.FC = () => {
     const newPausedState = !isPaused;
     // Dont set state directly, rely on server event
     if (newPausedState) {
-      clientSocketService.emitGamePause({
-        characterType: selectedCharacter,
-      });
+      clientSocketService.emitGamePause();
       gameLoopServiceRef.current?.pause();
     } else {
-      clientSocketService.emitGameResume({
-        characterType: selectedCharacter,
-      });
+      clientSocketService.emitGameResume();
       gameLoopServiceRef.current?.resume();
     }
   };

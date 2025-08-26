@@ -67,10 +67,10 @@ export function registerServerGameSocketEvents(io: Server): void {
 
         socket.join(roomCode);
         // Store room and player info on the socket for easy access
-        (socket as any).roomCode = roomCode;
+        socket.data.roomCode = roomCode;
         const playerId = Date.now() + Math.random();
         room.socketPlayerMap.set(socket.id, playerId);
-        (socket as any).playerId = playerId;
+        socket.data.playerId = playerId;
 
         // Send the player their ID
         socket.emit("player_id", { playerId });
@@ -96,6 +96,7 @@ export function registerServerGameSocketEvents(io: Server): void {
       io.to(roomCode).emit("game_started", {
         gameState: playerLogicService.getGameState(),
         ts: Date.now(),
+        actor: socket.data.playerId,
       });
 
       // Start game loops for this room
@@ -124,9 +125,9 @@ export function registerServerGameSocketEvents(io: Server): void {
 
     // Handler for game_pause event
     socket.on("game_pause", () => {
-      const roomCode = (socket as any).roomCode;
+      const roomCode = socket.data.roomCode;
       const room = rooms.get(roomCode);
-      const playerId = (socket as any).playerId;
+      const playerId = socket.data.playerId;
       if (room && playerId && room.playerLogicService.pauseGame(playerId)) {
         io.to(roomCode).emit("game_paused", { pausedBy: playerId, ts: Date.now() });
       }
@@ -134,9 +135,9 @@ export function registerServerGameSocketEvents(io: Server): void {
 
     // Handler for game_resume event
     socket.on("game_resume", () => {
-      const roomCode = (socket as any).roomCode;
+      const roomCode = socket.data.roomCode;
       const room = rooms.get(roomCode);
-      const playerId = (socket as any).playerId;
+      const playerId = socket.data.playerId;
       if (room && playerId && room.playerLogicService.resumeGame(playerId)) {
         io.to(roomCode).emit("game_resumed", { by: playerId, ts: Date.now() });
       } else {
@@ -145,7 +146,7 @@ export function registerServerGameSocketEvents(io: Server): void {
     });
 
     socket.on("player_input", (data) => {
-      const roomCode = (socket as any).roomCode;
+      const roomCode = socket.data.roomCode;
       const room = rooms.get(roomCode);
       if (!room || !room.gameStarted || room.playerLogicService.getIsGamePaused()) return;
 
@@ -188,7 +189,7 @@ export function registerServerGameSocketEvents(io: Server): void {
 
     socket.on("disconnect", () => {
       console.log("WS disconnected:", socket.id);
-      const roomCode = (socket as any).roomCode;
+      const roomCode = socket.data.roomCode;
       const room = rooms.get(roomCode);
       if (!room) return;
 
@@ -210,7 +211,7 @@ export function registerServerGameSocketEvents(io: Server): void {
 
     // Handle game_stopped event from client
     socket.on("game_stopped", () => {
-      const roomCode = (socket as any).roomCode;
+      const roomCode = socket.data.roomCode;
       const room = rooms.get(roomCode);
       if (!room) return;
 

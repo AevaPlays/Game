@@ -345,7 +345,7 @@ export class PlayerLogicService {
   /**
    * Get game state summary for broadcasting
    */
-  public getGameState() {
+  public getGameState(): { players: Player[]; playerCount: number; timestamp: number } {
     return {
       players: this.getPlayers(),
       playerCount: this.getPlayerCount(),
