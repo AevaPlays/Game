@@ -20,7 +20,6 @@ export class ClientGameSocketEvents {
   private setPausedBy: ((pausedBy: number | null) => void) | null = null;
   private localPlayerId: number | null = null; // Store player ID locally
   private roomCode: string | null = null;
-  private characterType: CharacterType | null = null;
 
   constructor() {
     // The constructor's only job is to establish the connection.
@@ -116,7 +115,6 @@ export class ClientGameSocketEvents {
     if (data.mode === "join" && data.roomCode) {
       this.roomCode = data.roomCode;
     }
-    this.characterType = data.characterType;
     this.socket.emit("join_game", data);
   }
 
