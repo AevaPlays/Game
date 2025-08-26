@@ -174,30 +174,50 @@ export const GameTestComponent: React.FC = () => {
   // --- Render ---
   if (isMenuOpen) return <MenuContainer onStart={handleMenuStart} initialStep={menuStep} />;
 
+  //Game UI
   return (
     <div
       style={{
         display: "flex",
         justifyContent: "space-between",
         padding: "20px",
-        backgroundColor: "#121212",
         minHeight: "100vh",
         color: "white",
         gap: "20px",
         alignItems: "flex-start",
+        position: "relative",
+        backgroundImage: "url('/images/TileSets/Water.png')",
+        backgroundSize: "cover",
+        backgroundRepeat: "no-repeat",
+        backgroundPosition: "center",
       }}
     >
+      {/* Black, semi-transparent overlay on top of the background image */}
+      <div
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          width: "100%",
+          height: "100%",
+          backgroundColor: "rgba(0, 0, 0, 0.25)",
+          zIndex: 0,
+        }}
+      ></div>
+
       {/* Inventory */}
       <div
         ref={inventoryContainerRef}
         className="inventory"
         style={{
           width: "220px",
-          backgroundColor: "#1e1e1e",
+          backgroundColor: "rgba(30, 30, 30, 0.5)",
           borderRadius: "8px",
           padding: "20px",
           color: "#e5e7eb",
           fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
+          position: "relative",
+          zIndex: 1,
         }}
       >
         <h2
@@ -213,7 +233,17 @@ export const GameTestComponent: React.FC = () => {
       </div>
 
       {/* Center Column */}
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "20px", flexGrow: 1 }}>
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          gap: "20px",
+          flexGrow: 1,
+          position: "relative",
+          zIndex: 1,
+        }}
+      >
         <h1>🎮 Game Engine Test</h1>
         <div
           style={{
@@ -281,12 +311,14 @@ export const GameTestComponent: React.FC = () => {
             gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
             gap: "15px",
             padding: "15px",
-            backgroundColor: "#333",
+            backgroundColor: "rgba(51, 51, 51, 0.5)",
             borderRadius: "8px",
             width: "100%",
             maxWidth: "500px",
             textAlign: "center",
             fontFamily: "monospace",
+            position: "relative",
+            zIndex: 1,
           }}
         >
           <div>
@@ -319,11 +351,13 @@ export const GameTestComponent: React.FC = () => {
         className="leaderboard"
         style={{
           width: "220px",
-          backgroundColor: "#1e1e1e",
+          backgroundColor: "rgba(30, 30, 30, 0.5)",
           borderRadius: "8px",
           padding: "20px",
           color: "#e5e7eb",
           fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
+          position: "relative",
+          zIndex: 1,
         }}
       >
         <h2
@@ -339,4 +373,4 @@ export const GameTestComponent: React.FC = () => {
       </div>
     </div>
   );
-};
+}
