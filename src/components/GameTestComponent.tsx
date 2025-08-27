@@ -12,167 +12,167 @@ import { MenuContainer } from "./Menu";
 import { GameLoopService } from "@/frontend/services/GameLoopService";
 
 export const GameTestComponent: React.FC = () => {
-  const [selectedCharacter, setSelectedCharacter] = useState<string | null>(null);
-  const [isMenuOpen, setIsMenuOpen] = useState(true);
-  const [menuStep, setMenuStep] = useState<"mode" | "join" | "select" | "lobby">("mode");
-  const [isRunning, setIsRunning] = useState(false);
-  const [isConnected, setIsConnected] = useState(false);
-  const [isPaused, setIsPaused] = useState(false);
-  const [pausedBy, setPausedBy] = useState<number | null>(null);
-  const isPausedRef = useRef(isPaused);
+  const [selectedCharacter, setSelectedCharacter] = useState<string | null>(null);
+  const [isMenuOpen, setIsMenuOpen] = useState(true);
+  const [menuStep, setMenuStep] = useState<"mode" | "join" | "select" | "lobby">("mode");
+  const [isRunning, setIsRunning] = useState(false);
+  const [isConnected, setIsConnected] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [pausedBy, setPausedBy] = useState<number | null>(null);
+  const isPausedRef = useRef(isPaused);
 
-  useEffect(() => {
-    isPausedRef.current = isPaused;
-  }, [isPaused]);
+  useEffect(() => {
+    isPausedRef.current = isPaused;
+  }, [isPaused]);
 
-  // --- Container refs ---
-  const gameContainerRef = useRef<HTMLDivElement>(null);
-  const inventoryContainerRef = useRef<HTMLDivElement>(null);
-  const leaderboardContainerRef = useRef<HTMLDivElement>(null);
+  // --- Container refs ---
+  const gameContainerRef = useRef<HTMLDivElement>(null);
+  const inventoryContainerRef = useRef<HTMLDivElement>(null);
+  const leaderboardContainerRef = useRef<HTMLDivElement>(null);
 
-  // --- Service refs ---
-  const tileRenderingServiceRef = useRef<TileRenderingService | null>(null);
-  const playerRenderingServiceRef = useRef<PlayerRenderingService | null>(null);
-  const resourceRenderingServiceRef = useRef<ResourceRenderingService | null>(null);
-  const inventoryRenderingServiceRef = useRef<InventoryRenderingService | null>(null);
-  const leaderboardRenderingServiceRef = useRef<LeaderboardRenderingService | null>(null);
-  const inputServiceRef = useRef<InputService | null>(null);
-  const gameLoopServiceRef = useRef<GameLoopService | null>(null);
-  const statsServiceRef = useRef<StatsService | null>(null);
+  // --- Service refs ---
+  const tileRenderingServiceRef = useRef<TileRenderingService | null>(null);
+  const playerRenderingServiceRef = useRef<PlayerRenderingService | null>(null);
+  const resourceRenderingServiceRef = useRef<ResourceRenderingService | null>(null);
+  const inventoryRenderingServiceRef = useRef<InventoryRenderingService | null>(null);
+  const leaderboardRenderingServiceRef = useRef<LeaderboardRenderingService | null>(null);
+  const inputServiceRef = useRef<InputService | null>(null);
+  const gameLoopServiceRef = useRef<GameLoopService | null>(null);
+  const statsServiceRef = useRef<StatsService | null>(null);
 
-  const [stats, setStats] = useState<FpsData>({ fps: 0, lastUpdate: 0 });
+  const [stats, setStats] = useState<FpsData>({ fps: 0, lastUpdate: 0 });
 
-  // --- Input callback ---
-  const sendInputCallback = useCallback(
-    (direction: string | null, isMoving: boolean) => {
-      if (!isPausedRef.current && direction) {
-        clientSocketService.sendPlayerInput(direction, isMoving);
-      }
-    },
-    []
-  );
+  // --- Input callback ---
+  const sendInputCallback = useCallback(
+    (direction: string | null, isMoving: boolean) => {
+      if (!isPausedRef.current && direction) {
+        clientSocketService.sendPlayerInput(direction, isMoving);
+      }
+    },
+    []
+  );
 
-  // --- Reset game state ---
-  const resetGameState = useCallback(() => {
-    tileRenderingServiceRef.current = null;
-    playerRenderingServiceRef.current?.cleanup();
-    resourceRenderingServiceRef.current?.cleanup?.();
-    inventoryRenderingServiceRef.current?.cleanup?.();
-    leaderboardRenderingServiceRef.current?.cleanup?.();
-    inputServiceRef.current?.cleanup?.();
-    statsServiceRef.current?.stopMeasuring();
-    gameLoopServiceRef.current?.stop();
-    setIsRunning(false);
-    setIsPaused(false);
-    setPausedBy(null);
-    setMenuStep("mode");
-    setIsMenuOpen(true);
-  }, []);
+  // --- Reset game state ---
+  const resetGameState = useCallback(() => {
+    tileRenderingServiceRef.current = null;
+    playerRenderingServiceRef.current?.cleanup();
+    resourceRenderingServiceRef.current?.cleanup?.();
+    inventoryRenderingServiceRef.current?.cleanup?.();
+    leaderboardRenderingServiceRef.current?.cleanup?.();
+    inputServiceRef.current?.cleanup?.();
+    statsServiceRef.current?.stopMeasuring();
+    gameLoopServiceRef.current?.stop();
+    setIsRunning(false);
+    setIsPaused(false);
+    setPausedBy(null);
+    setMenuStep("mode");
+    setIsMenuOpen(true);
+  }, []);
 
-  // --- WebSocket connection ---
-  useEffect(() => {
-    clientSocketService.onConnect(() => setIsConnected(true));
-    clientSocketService.onDisconnect(() => {
-      setIsConnected(false);
-      resetGameState();
-    });
-    return () => clientSocketService.onDisconnect(() => {});
-  }, [resetGameState]);
+  // --- WebSocket connection ---
+  useEffect(() => {
+    clientSocketService.onConnect(() => setIsConnected(true));
+    clientSocketService.onDisconnect(() => {
+      setIsConnected(false);
+      resetGameState();
+    });
+    return () => clientSocketService.onDisconnect(() => {});
+  }, [resetGameState]);
 
-  useEffect(() => {
-    const handleBeforeUnload = () => clientSocketService.disconnect();
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, []);
+  useEffect(() => {
+    const handleBeforeUnload = () => clientSocketService.disconnect();
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, []);
 
-  // --- Initialize game & services ---
-  useEffect(() => {
-    if (isMenuOpen || !gameContainerRef.current || !inventoryContainerRef.current || !leaderboardContainerRef.current)
-      return;
+  // --- Initialize game & services ---
+  useEffect(() => {
+    if (isMenuOpen || !gameContainerRef.current || !inventoryContainerRef.current || !leaderboardContainerRef.current)
+      return;
 
-    setupGameContainer(gameContainerRef.current, { width: 828, height: 576 });
+    setupGameContainer(gameContainerRef.current, { width: 828, height: 576 });
 
-    // --- Tile Rendering ---
-    tileRenderingServiceRef.current = new TileRenderingService(gameContainerRef.current);
-    tileRenderingServiceRef.current.renderFloor();
+    // --- Tile Rendering ---
+    tileRenderingServiceRef.current = new TileRenderingService(gameContainerRef.current);
+    tileRenderingServiceRef.current.renderFloor();
 
-    // --- Other Rendering Services ---
-    playerRenderingServiceRef.current = new PlayerRenderingService(gameContainerRef.current);
-    resourceRenderingServiceRef.current = new ResourceRenderingService(gameContainerRef.current);
-    inventoryRenderingServiceRef.current = new InventoryRenderingService(inventoryContainerRef.current);
-    leaderboardRenderingServiceRef.current = new LeaderboardRenderingService(leaderboardContainerRef.current);
+    // --- Other Rendering Services ---
+    playerRenderingServiceRef.current = new PlayerRenderingService(gameContainerRef.current);
+    resourceRenderingServiceRef.current = new ResourceRenderingService(gameContainerRef.current);
+    inventoryRenderingServiceRef.current = new InventoryRenderingService(inventoryContainerRef.current);
+    leaderboardRenderingServiceRef.current = new LeaderboardRenderingService(leaderboardContainerRef.current);
 
-    inventoryRenderingServiceRef.current.renderInitialInventory();
-    leaderboardRenderingServiceRef.current.renderInitialLeaderboard();
+    inventoryRenderingServiceRef.current.renderInitialInventory();
+    leaderboardRenderingServiceRef.current.renderInitialLeaderboard();
 
-    clientSocketService.registerServices(
-      playerRenderingServiceRef.current,
-      resourceRenderingServiceRef.current,
-      inventoryRenderingServiceRef.current,
-      leaderboardRenderingServiceRef.current
-    );
-    clientSocketService.registerPauseHandlers(setIsPaused, setPausedBy);
+    clientSocketService.registerServices(
+      playerRenderingServiceRef.current,
+      resourceRenderingServiceRef.current,
+      inventoryRenderingServiceRef.current,
+      leaderboardRenderingServiceRef.current
+    );
+    clientSocketService.registerPauseHandlers(setIsPaused, setPausedBy);
 
-    // Input
-    inputServiceRef.current = new InputService(gameContainerRef.current, (_id, dir, moving) =>
-      sendInputCallback(dir, moving)
-    );
+    // Input
+    inputServiceRef.current = new InputService(gameContainerRef.current, (_id, dir, moving) =>
+      sendInputCallback(dir, moving)
+    );
 
-    // Stats
-    statsServiceRef.current = new StatsService(setStats);
-    statsServiceRef.current.startMeasuring();
+    // Stats
+    statsServiceRef.current = new StatsService(setStats);
+    statsServiceRef.current.startMeasuring();
 
-    // Game loop
-    gameLoopServiceRef.current = new GameLoopService(() => {});
-    gameLoopServiceRef.current.start();
+    // Game loop
+    gameLoopServiceRef.current = new GameLoopService(() => {});
+    gameLoopServiceRef.current.start();
 
-    return () => {
-      tileRenderingServiceRef.current = null;
-      playerRenderingServiceRef.current?.cleanup();
-      resourceRenderingServiceRef.current?.cleanup();
-      inventoryRenderingServiceRef.current?.cleanup();
-      leaderboardRenderingServiceRef.current?.cleanup();
-      inputServiceRef.current?.cleanup();
-      statsServiceRef.current?.stopMeasuring();
-      gameLoopServiceRef.current?.stop();
-    };
-  }, [isMenuOpen, sendInputCallback]);
+    return () => {
+      tileRenderingServiceRef.current = null;
+      playerRenderingServiceRef.current?.cleanup();
+      resourceRenderingServiceRef.current?.cleanup();
+      inventoryRenderingServiceRef.current?.cleanup();
+      leaderboardRenderingServiceRef.current?.cleanup();
+      inputServiceRef.current?.cleanup();
+      statsServiceRef.current?.stopMeasuring();
+      gameLoopServiceRef.current?.stop();
+    };
+  }, [isMenuOpen, sendInputCallback]);
 
-  // --- Menu Handlers ---
-  const handleMenuStart = (character: string) => {
-    setSelectedCharacter(character);
-    setIsMenuOpen(false);
-  };
-  const handleStart = () => {
-    if (!isRunning && selectedCharacter) {
-      clientSocketService.emitGameStart({ characterType: selectedCharacter });
-      setIsRunning(true);
-    }
-  };
-  const handleStop = () => {
-    if (isRunning && selectedCharacter) {
-      clientSocketService.emitGameStopped({ characterType: selectedCharacter });
-      setTimeout(resetGameState, 100);
-    }
-  };
-  const handlePauseToggle = () => {
-    if (!isRunning || !selectedCharacter) return;
-    const newPausedState = !isPaused;
-    if (newPausedState) {
-      clientSocketService.emitGamePause({ characterType: selectedCharacter });
-      gameLoopServiceRef.current?.pause();
-    } else {
-      clientSocketService.emitGameResume({ characterType: selectedCharacter });
-      gameLoopServiceRef.current?.resume();
-    }
-  };
+  // --- Menu Handlers ---
+  const handleMenuStart = (character: string) => {
+    setSelectedCharacter(character);
+    setIsMenuOpen(false);
+  };
+  const handleStart = () => {
+    if (!isRunning && selectedCharacter) {
+      clientSocketService.emitGameStart({ characterType: selectedCharacter });
+      setIsRunning(true);
+    }
+  };
+  const handleStop = () => {
+    if (isRunning && selectedCharacter) {
+      clientSocketService.emitGameStopped({ characterType: selectedCharacter });
+      setTimeout(resetGameState, 100);
+    }
+  };
+  const handlePauseToggle = () => {
+    if (!isRunning || !selectedCharacter) return;
+    const newPausedState = !isPaused;
+    if (newPausedState) {
+      clientSocketService.emitGamePause({ characterType: selectedCharacter });
+      gameLoopServiceRef.current?.pause();
+    } else {
+      clientSocketService.emitGameResume({ characterType: selectedCharacter });
+      gameLoopServiceRef.current?.resume();
+    }
+  };
 
-  const currentPlayerId = playerRenderingServiceRef.current?.getCurrentPlayerId();
-  const canControlPause = !isPaused || (isPaused && pausedBy === currentPlayerId);
-  const performanceStatus = StatsService.getPerformanceStatus(stats.fps);
+  const currentPlayerId = playerRenderingServiceRef.current?.getCurrentPlayerId();
+  const canControlPause = !isPaused || (isPaused && pausedBy === currentPlayerId);
+  const performanceStatus = StatsService.getPerformanceStatus(stats.fps);
 
-  // --- Render ---
-  if (isMenuOpen) return <MenuContainer onStart={handleMenuStart} initialStep={menuStep} />;
+  // --- Render ---
+  if (isMenuOpen) return <MenuContainer onStart={handleMenuStart} initialStep={menuStep} />;
 
   //Game UI
   return (
