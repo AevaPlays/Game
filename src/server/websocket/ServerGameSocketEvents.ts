@@ -177,6 +177,23 @@ export function registerServerGameSocketEvents(io: Server): void {
         io.to(roomCode).emit("resources_updated", {
           resources: room.resourceLogicService.getActiveResources(),
         });
+
+        // Get player inventory summary
+        const inventorySummary = room.playerLogicService.getPlayerInventorySummary(playerId);
+        if (inventorySummary) {
+          console.log(
+            `[Server] Broadcasting inventory_updated for player ${playerId} to room ${roomCode}:`,
+            inventorySummary
+          );
+
+          //TODO: remove Config from the console log
+          // Broadcast inventory update to all players in the room
+          io.to(roomCode).emit("inventory_updated", {
+            playerId: playerId,
+            inventory: inventorySummary.inventory,
+            totalScore: inventorySummary.totalScore,
+          });
+        }
       } else {
         // Optionally, send move rejection to the specific client
         socket.emit("move_rejected", {
