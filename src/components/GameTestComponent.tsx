@@ -26,7 +26,7 @@ export const GameTestComponent: React.FC = () => {
   useEffect(() => {
     isPausedRef.current = isPaused;
   }, [isPaused]);
-
+  const rootRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRenderingServiceRef = useRef<PlayerRenderingService | null>(null);
   const resourceRenderingServiceRef = useRef<ResourceRenderingService | null>(null);
@@ -98,14 +98,14 @@ export const GameTestComponent: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (isMenuOpen || !containerRef.current) return;
+    if (isMenuOpen || !containerRef.current || !rootRef.current) return;
 
     setupGameContainer(containerRef.current, { width: 800, height: 600 });
 
     // Initialize rendering services
     playerRenderingServiceRef.current = new PlayerRenderingService(containerRef.current);
     resourceRenderingServiceRef.current = new ResourceRenderingService(containerRef.current);
-    inventoryRenderingServiceRef.current = new InventoryRenderingService(containerRef.current);
+    inventoryRenderingServiceRef.current = new InventoryRenderingService(rootRef.current);
 
     // Register rendering services with the singleton socket service
     clientSocketService.registerServices(
@@ -198,6 +198,7 @@ export const GameTestComponent: React.FC = () => {
   // Game UI
   return (
     <div
+      ref={rootRef}
       style={{
         display: "flex",
         justifyContent: "space-around",
