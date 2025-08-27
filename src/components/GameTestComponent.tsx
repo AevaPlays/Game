@@ -9,6 +9,8 @@ import { InventoryRenderingService } from "@/frontend/services/InventoryRenderin
 import { MenuContainer } from "./Menu";
 import { GameLoopService } from "@/frontend/services/GameLoopService";
 import { CharacterType } from "@/shared/types/PlayerTypes";
+import Inventory from "./Inventory";
+import Leaderboard from "./Leaderboard";
 
 export const GameTestComponent: React.FC = () => {
   const [selectedCharacter, setSelectedCharacter] = useState<CharacterType | null>(null);
@@ -198,8 +200,8 @@ export const GameTestComponent: React.FC = () => {
     <div
       style={{
         display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
+        justifyContent: "space-around",
+        alignItems: "flex-start",
         gap: "20px",
         padding: "20px",
         backgroundColor: "#1a1a1a",
@@ -207,110 +209,121 @@ export const GameTestComponent: React.FC = () => {
         color: "white",
       }}
     >
-      <h1>🎮 Game Engine Test</h1>
+      <Inventory />
       <div
         style={{
-          padding: "5px 10px",
-          backgroundColor: isConnected ? "#00aa00" : "#aa0000",
-          color: "white",
-          borderRadius: "5px",
-          fontSize: "14px",
-          marginBottom: "10px",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          gap: "20px",
         }}
       >
-        {isConnected ? "🟢 Connected" : "🔴 Disconnected"} - {selectedCharacter}
-      </div>
-      <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-        {mode === "host" && (
+        <h1>🎮 Game Engine Test</h1>
+        <div
+          style={{
+            padding: "5px 10px",
+            backgroundColor: isConnected ? "#00aa00" : "#aa0000",
+            color: "white",
+            borderRadius: "5px",
+            fontSize: "14px",
+            marginBottom: "10px",
+          }}
+        >
+          {isConnected ? "🟢 Connected" : "🔴 Disconnected"} - {selectedCharacter}
+        </div>
+        <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+          {mode === "host" && (
+            <button
+              onClick={handleStart}
+              disabled={isRunning}
+              style={{
+                padding: "10px 20px",
+                backgroundColor: isRunning ? "#666" : "#00aa00",
+                color: "white",
+                border: "none",
+                borderRadius: "5px",
+                cursor: isRunning ? "not-allowed" : "pointer",
+              }}
+            >
+              {isRunning ? "▶️ Running" : "▶️ Start Game"}
+            </button>
+          )}
           <button
-            onClick={handleStart}
-            disabled={isRunning}
+            onClick={handlePauseToggle}
+            disabled={!isRunning || !canControlPause}
             style={{
               padding: "10px 20px",
-              backgroundColor: isRunning ? "#666" : "#00aa00",
+              backgroundColor:
+                !isRunning || !canControlPause ? "#666" : isPaused ? "#007acc" : "#f0ad4e",
               color: "white",
               border: "none",
               borderRadius: "5px",
-              cursor: isRunning ? "not-allowed" : "pointer",
+              cursor: !isRunning || !canControlPause ? "not-allowed" : "pointer",
             }}
           >
-            {isRunning ? "▶️ Running" : "▶️ Start Game"}
+            {isPaused ? "⏯️ Resume" : "⏸️ Pause"}
           </button>
-        )}
-        <button
-          onClick={handlePauseToggle}
-          disabled={!isRunning || !canControlPause}
-          style={{
-            padding: "10px 20px",
-            backgroundColor:
-              !isRunning || !canControlPause ? "#666" : isPaused ? "#007acc" : "#f0ad4e",
-            color: "white",
-            border: "none",
-            borderRadius: "5px",
-            cursor: !isRunning || !canControlPause ? "not-allowed" : "pointer",
-          }}
-        >
-          {isPaused ? "⏯️ Resume" : "⏸️ Pause"}
-        </button>
-        <button
-          onClick={handleStop}
-          disabled={!isRunning}
-          style={{
-            padding: "10px 20px",
-            backgroundColor: !isRunning ? "#666" : "#aa0000",
-            color: "white",
-            border: "none",
-            borderRadius: "5px",
-            cursor: !isRunning ? "not-allowed" : "pointer",
-          }}
-        >
-          ⏹️ Quit
-        </button>
-      </div>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
-          gap: "15px",
-          padding: "15px",
-          backgroundColor: "#333",
-          borderRadius: "8px",
-          minWidth: "400px",
-          textAlign: "center",
-          fontFamily: "monospace",
-        }}
-      >
-        <div>
-          <div style={{ fontSize: "12px", opacity: 0.7 }}>FPS</div>
-          <div
+          <button
+            onClick={handleStop}
+            disabled={!isRunning}
             style={{
-              fontSize: "24px",
-              fontWeight: "bold",
-              color: performanceStatus.color,
+              padding: "10px 20px",
+              backgroundColor: !isRunning ? "#666" : "#aa0000",
+              color: "white",
+              border: "none",
+              borderRadius: "5px",
+              cursor: !isRunning ? "not-allowed" : "pointer",
             }}
           >
-            {stats.fps}
-          </div>
-          <div style={{ fontSize: "10px", color: performanceStatus.color }}>
-            {performanceStatus.status}
-          </div>
+            ⏹️ Quit
+          </button>
         </div>
-        <div>
-          <div style={{ fontSize: "12px", opacity: 0.7 }}>Character</div>
-          <div style={{ fontSize: "18px", fontWeight: "bold" }}>{selectedCharacter}</div>
-          <div style={{ fontSize: "10px", opacity: 0.7 }}>{selectedCharacter?.charAt(0)}</div>
-        </div>
-      </div>
-      <div style={{ position: "relative" }}>
         <div
-          ref={containerRef}
           style={{
-            border: "3px solid #555",
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
+            gap: "15px",
+            padding: "15px",
+            backgroundColor: "#333",
             borderRadius: "8px",
-            boxShadow: "0 4px 12px rgba(0,0,0,0.5)",
+            minWidth: "400px",
+            textAlign: "center",
+            fontFamily: "monospace",
           }}
-        />
+        >
+          <div>
+            <div style={{ fontSize: "12px", opacity: 0.7 }}>FPS</div>
+            <div
+              style={{
+                fontSize: "24px",
+                fontWeight: "bold",
+                color: performanceStatus.color,
+              }}
+            >
+              {stats.fps}
+            </div>
+            <div style={{ fontSize: "10px", color: performanceStatus.color }}>
+              {performanceStatus.status}
+            </div>
+          </div>
+          <div>
+            <div style={{ fontSize: "12px", opacity: 0.7 }}>Character</div>
+            <div style={{ fontSize: "18px", fontWeight: "bold" }}>{selectedCharacter}</div>
+            <div style={{ fontSize: "10px", opacity: 0.7 }}>{selectedCharacter?.charAt(0)}</div>
+          </div>
+        </div>
+        <div style={{ position: "relative" }}>
+          <div
+            ref={containerRef}
+            style={{
+              border: "3px solid #555",
+              borderRadius: "8px",
+              boxShadow: "0 4px 12px rgba(0,0,0,0.5)",
+            }}
+          />
+        </div>
       </div>
+      <Leaderboard />
     </div>
   );
 };
