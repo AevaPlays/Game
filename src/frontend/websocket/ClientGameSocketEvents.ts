@@ -230,7 +230,11 @@ export class ClientGameSocketEvents {
 
     // Handle inventory updates
     this.socket.on("inventory_updated", (data) => {
-      if (data.inventory && this.inventoryRenderingService) {
+      if (
+        data.playerId === this.localPlayerId &&
+        data.inventory &&
+        this.inventoryRenderingService
+      ) {
         // Assume totalScore is available in data or calculate from inventory
         const totalScore = data.totalScore || 0;
         this.inventoryRenderingService.renderInventory(data.inventory, totalScore);
