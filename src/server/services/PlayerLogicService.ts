@@ -1,3 +1,4 @@
+import { EventEmitter } from "events";
 import { Player, CharacterType } from "../../shared/types/PlayerTypes";
 import { ResourceType } from "../../shared/types/ResourceTypes";
 import { GridUtils } from "../../utils/GridUtils.ts";
@@ -9,7 +10,7 @@ import { ResourceLogicService } from "./ResourceLogicService.ts";
  * PlayerLogicService handles player state management, movement logic, and game rules (server-side)
  * NO DOM operations - pure data and logic
  */
-export class PlayerLogicService {
+export class PlayerLogicService extends EventEmitter {
   private players: Map<number, Player> = new Map();
   private gridService: GridService;
   private resourceLogicService: ResourceLogicService;
@@ -17,6 +18,7 @@ export class PlayerLogicService {
   private pausingPlayerId: number | null = null;
 
   constructor(gridService: GridService, resourceLogicService: ResourceLogicService) {
+    super();
     this.gridService = gridService;
     this.resourceLogicService = resourceLogicService;
   }
@@ -219,15 +221,23 @@ export class PlayerLogicService {
 
       // Get inventory summary for detailed logging
       const inventorySummary = this.getPlayerInventorySummary(playerId);
-      const inventoryString = inventorySummary
-        .map((item) => `${item.config.symbol} ${item.config.name}: ${item.count}`)
-        .join(", ");
+      if (inventorySummary) {
+        const inventoryString = inventorySummary.inventory
+          .map((item) => `${item.config.symbol} ${item.config.name}: ${item.count}`)
+          .join(", ");
 
-      console.log(
-        `Player ${playerId} collected ${resource.resourceType} for ${resource.value} points!`
-      );
-      console.log(`Total score: ${updatedPlayer.score}`);
-      console.log(`Inventory: ${inventoryString || "Empty"}`);
+          //TODO: check if there is a better place for this emit
+        console.log(
+          `Player ${playerId} collected ${resource.resourceType} for ${resource.value} points!`
+        );
+        console.log(`Total score: ${updatedPlayer.score}`);
+        console.log(`Inventory: ${inventoryString || "Empty"}`);
+        this.emit("inventory_updated", {
+          playerId,
+          inventory: inventorySummary.inventory,
+          totalScore: inventorySummary.totalScore,
+        });
+      }
     }
   }
 
@@ -294,9 +304,12 @@ export class PlayerLogicService {
    */
   public getPlayerInventorySummary(playerId: number) {
     const player = this.players.get(playerId);
-    if (!player) return [];
+    if (!player) return null;
 
-    return getInventorySummary(player);
+    return {
+      inventory: getInventorySummary(player),
+      totalScore: player.score,
+    };
   }
 
   /**
