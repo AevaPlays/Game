@@ -1,5 +1,7 @@
+import { ResourceType } from "../../shared/types/ResourceTypes";
+
 export interface InventoryItem {
-  resourceType: string;
+  type: ResourceType;
   count: number;
   config: {
     symbol: string;
@@ -13,48 +15,44 @@ export class InventoryRenderingService {
 
   constructor(container: HTMLElement) {
     this.container = container;
+    this.renderInitialInventory();
+  }
+
+  /**
+   * Renders the initial state of the inventory with all items at 0.
+   */
+  public renderInitialInventory(): void {
+    this.renderInventory([], 0);
   }
 
   /**
    * Render inventory and score for the player
    */
   public renderInventory(inventory: InventoryItem[], totalScore: number): void {
-    // Clear previous inventory
-    this.container.innerHTML = "";
+    // Update score display
+    const scoreDiv = document.querySelector<HTMLElement>("#inventory-score");
+    if (scoreDiv) {
+      scoreDiv.textContent = `Score: ${totalScore}`;
+    }
 
-    // Create score display
-    const scoreDiv = document.createElement("div");
-    scoreDiv.className = "inventory-score";
-    scoreDiv.textContent = `Score: ${totalScore}`;
-    scoreDiv.style.fontWeight = "bold";
-    scoreDiv.style.fontSize = "18px";
-    scoreDiv.style.marginBottom = "10px";
-    this.container.appendChild(scoreDiv);
-
-    // Create inventory list
-    const list = document.createElement("ul");
-    list.className = "inventory-list";
-    list.style.listStyle = "none";
-    list.style.padding = "0";
-    list.style.margin = "0";
-
+    const inventoryMap = new Map<ResourceType, number>();
     inventory.forEach((item) => {
-      const li = document.createElement("li");
-      li.style.display = "flex";
-      li.style.alignItems = "center";
-      li.style.marginBottom = "6px";
-      li.style.color = item.config.color;
-      li.innerHTML = `<span style='font-size:20px;margin-right:8px;'>${item.config.symbol}</span> <span style='font-weight:bold;'>${item.config.name}</span>: <span>${item.count}</span>`;
-      list.appendChild(li);
+      inventoryMap.set(item.type, item.count);
     });
 
-    this.container.appendChild(list);
+    Object.values(ResourceType).forEach((resourceType) => {
+      const count = inventoryMap.get(resourceType) || 0;
+      const itemSpan = document.querySelector<HTMLElement>(`#inventory-item-${resourceType}`);
+      if (itemSpan) {
+        itemSpan.textContent = `${count}`;
+      }
+    });
   }
 
   /**
    * Clean up inventory UI
    */
   public cleanup(): void {
-    this.container.innerHTML = "";
+    this.renderInventory([], 0);
   }
 }

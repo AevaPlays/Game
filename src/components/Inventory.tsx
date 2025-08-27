@@ -29,18 +29,20 @@ const Inventory = () => {
   return (
     <div style={inventoryContainerStyle}>
       <h2 style={inventoryTitleStyle}>Inventory</h2>
-      <div style={inventoryItemStyle}>Score: 0</div>
+      <div id="inventory-score" style={inventoryItemStyle}>
+        Score: 0
+      </div>
       <div style={inventoryItemStyle}>
         <span role="img" aria-label="gold">
           💰
         </span>{" "}
-        Gold: 0
+        Gold: <span id="inventory-item-gold">0</span>
       </div>
       <div style={inventoryItemStyle}>
         <span role="img" aria-label="food">
           🍎
         </span>{" "}
-        Food: 0
+        Food: <span id="inventory-item-food">0</span>
       </div>
     </div>
   );
