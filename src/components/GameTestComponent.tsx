@@ -11,8 +11,10 @@ import { GameLoopService } from "@/frontend/services/GameLoopService";
 import { CharacterType } from "@/shared/types/PlayerTypes";
 import Inventory from "./Inventory";
 import Leaderboard from "./Leaderboard";
+import { TileRenderingService } from "@/frontend/services/TileRenderingService";
 
 export const GameTestComponent: React.FC = () => {
+  const tileRenderingServiceRef = useRef<TileRenderingService | null>(null);
   const [selectedCharacter, setSelectedCharacter] = useState<CharacterType | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(true);
   const [menuStep, setMenuStep] = useState<"mode" | "join" | "select" | "lobby">("mode");
@@ -100,7 +102,10 @@ export const GameTestComponent: React.FC = () => {
   useEffect(() => {
     if (isMenuOpen || !containerRef.current || !rootRef.current) return;
 
-    setupGameContainer(containerRef.current, { width: 800, height: 600 });
+    setupGameContainer(containerRef.current, { width: 828, height: 598 });
+
+    tileRenderingServiceRef.current = new TileRenderingService(containerRef.current);
+    tileRenderingServiceRef.current.renderFloor();
 
     // Initialize rendering services
     playerRenderingServiceRef.current = new PlayerRenderingService(containerRef.current);
@@ -145,7 +150,7 @@ export const GameTestComponent: React.FC = () => {
       statsServiceRef.current?.stopMeasuring();
       gameLoopServiceRef.current?.stop();
     };
-  }, [isMenuOpen, sendInputCallback]); // Effect runs once on mount
+  }, [isMenuOpen, sendInputCallback]);
 
   // Handler for starting the game from the menu
   const handleMenuStart = (character: CharacterType, gameMode: "host" | "join") => {
@@ -195,30 +200,37 @@ export const GameTestComponent: React.FC = () => {
     return <MenuContainer onStart={handleMenuStart} initialStep={menuStep} />;
   }
 
-  // Game UI
-  return (
+
+// Game UI
+return (
+  <div
+    ref={rootRef}
+    style={{
+      backgroundImage: "url('/images/TileSets/Water.png')",
+      backgroundSize: "auto",
+      backgroundRepeat: "no-repeat",
+      backgroundPosition: "center",
+      minHeight: "100vh",
+      padding: "20px",
+      color: "white",
+    }}
+  >
     <div
-      ref={rootRef}
       style={{
         display: "flex",
-        justifyContent: "space-around",
+        justifyContent: "space-between",
         alignItems: "flex-start",
         gap: "20px",
+        position: "relative",
         padding: "20px",
-        backgroundColor: "#1a1a1a",
-        minHeight: "100vh",
-        color: "white",
+        borderRadius: "8px",
+        flexWrap: "wrap",
       }}
     >
       <Inventory />
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          gap: "20px",
-        }}
-      >
+
+      {/*Connection*/}
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", position: "relative", zIndex: 1 }}>
         <h1>🎮 Game Engine Test</h1>
         <div
           style={{
@@ -232,6 +244,7 @@ export const GameTestComponent: React.FC = () => {
         >
           {isConnected ? "🟢 Connected" : "🔴 Disconnected"} - {selectedCharacter}
         </div>
+
         <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
           {mode === "host" && (
             <button
@@ -254,8 +267,7 @@ export const GameTestComponent: React.FC = () => {
             disabled={!isRunning || !canControlPause}
             style={{
               padding: "10px 20px",
-              backgroundColor:
-                !isRunning || !canControlPause ? "#666" : isPaused ? "#007acc" : "#f0ad4e",
+              backgroundColor: !isRunning || !canControlPause ? "#666" : isPaused ? "#007acc" : "#f0ad4e",
               color: "white",
               border: "none",
               borderRadius: "5px",
@@ -279,6 +291,8 @@ export const GameTestComponent: React.FC = () => {
             ⏹️ Quit
           </button>
         </div>
+
+        {/* Stats */}
         <div
           style={{
             display: "grid",
@@ -290,22 +304,14 @@ export const GameTestComponent: React.FC = () => {
             minWidth: "400px",
             textAlign: "center",
             fontFamily: "monospace",
+            position: "relative",
+            zIndex: 2,
           }}
         >
           <div>
             <div style={{ fontSize: "12px", opacity: 0.7 }}>FPS</div>
-            <div
-              style={{
-                fontSize: "24px",
-                fontWeight: "bold",
-                color: performanceStatus.color,
-              }}
-            >
-              {stats.fps}
-            </div>
-            <div style={{ fontSize: "10px", color: performanceStatus.color }}>
-              {performanceStatus.status}
-            </div>
+            <div style={{ fontSize: "24px", fontWeight: "bold", color: performanceStatus.color }}>{stats.fps}</div>
+            <div style={{ fontSize: "10px", color: performanceStatus.color }}>{performanceStatus.status}</div>
           </div>
           <div>
             <div style={{ fontSize: "12px", opacity: 0.7 }}>Character</div>
@@ -313,18 +319,27 @@ export const GameTestComponent: React.FC = () => {
             <div style={{ fontSize: "10px", opacity: 0.7 }}>{selectedCharacter?.charAt(0)}</div>
           </div>
         </div>
-        <div style={{ position: "relative" }}>
-          <div
-            ref={containerRef}
-            style={{
-              border: "3px solid #555",
-              borderRadius: "8px",
-              boxShadow: "0 4px 12px rgba(0,0,0,0.5)",
-            }}
-          />
-        </div>
+
+        {/* Game canvas */}
+        <div
+          ref={containerRef}
+          id="game-container"
+          style={{
+            position: "relative",
+            width: "828px",
+            height: "598px",
+            marginTop: "10px",
+            border: "3px solid #555",
+            borderRadius: "8px",
+            boxShadow: "0 4px 12px rgba(0,0,0,0.5)",
+            zIndex: 2,
+          }}
+        />
       </div>
+
+      {/* Leaderboard */}
       <Leaderboard />
     </div>
-  );
+  </div>
+);
 };
