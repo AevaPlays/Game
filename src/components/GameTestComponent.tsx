@@ -114,6 +114,7 @@ export const GameTestComponent: React.FC = () => {
       inventoryRenderingServiceRef.current
     );
     clientSocketService.registerPauseHandlers(setIsPaused, setPausedBy);
+    clientSocketService.registerIsRunningHandler(setIsRunning);
 
     // Wire up InputService callback to socket
     inputServiceRef.current = new InputService(
@@ -156,7 +157,6 @@ export const GameTestComponent: React.FC = () => {
   const handleStart = () => {
     if (!isRunning && selectedCharacter) {
       clientSocketService.emitGameStart();
-      setIsRunning(true);
       console.log("Sent game_start event to server", { selectedCharacter });
     }
   };

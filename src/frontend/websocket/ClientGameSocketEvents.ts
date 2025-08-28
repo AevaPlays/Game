@@ -18,6 +18,7 @@ export class ClientGameSocketEvents {
   private inventoryRenderingService: InventoryRenderingService | null = null;
   private setPaused: ((isPaused: boolean) => void) | null = null;
   private setPausedBy: ((pausedBy: number | null) => void) | null = null;
+  private setIsRunning: ((isRunning: boolean) => void) | null = null;
   private localPlayerId: number | null = null; // Store player ID locally
   private roomCode: string | null = null;
 
@@ -107,6 +108,10 @@ export class ClientGameSocketEvents {
     this.setPausedBy = setPausedBy;
   }
 
+  public registerIsRunningHandler(setIsRunning: (isRunning: boolean) => void) {
+    this.setIsRunning = setIsRunning;
+  }
+
   public joinGame(data: {
     mode: "host" | "join";
     roomCode?: string;
@@ -163,6 +168,9 @@ export class ClientGameSocketEvents {
     this.socket.on("game_started", (data: GameStartedEventData) => {
       const host = data.gameState.players.find((p) => p.id === data.actor);
       console.log(`Player ${host?.charactername} started the game`);
+      if (this.setIsRunning) {
+        this.setIsRunning(true);
+      }
 
       if (data.gameState && data.gameState.players) {
         if (this.playerRenderingService) {
