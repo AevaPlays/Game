@@ -187,9 +187,7 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
               padding: "6px 12px",
               borderRadius: "6px",
             }}
-          >
-            Room: <strong>{mode === "join" ? roomCode : displayRoomCode}</strong>
-          </div>
+          ></div>
           <h2>Choose Your Character</h2>
           <p>Select who you want to play as:</p>
           <div
