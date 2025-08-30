@@ -15,6 +15,7 @@ import { TileRenderingService } from "@/frontend/services/TileRenderingService";
 import { LeaderboardRenderingService } from "@/frontend/services/LeaderboardRenderingService";
 
 export const GameTestComponent: React.FC = () => {
+  const [elapsedTime, setElapsedTime] = useState(0);
   const tileRenderingServiceRef = useRef<TileRenderingService | null>(null);
   const [selectedCharacter, setSelectedCharacter] = useState<CharacterType | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(true);
@@ -29,6 +30,9 @@ export const GameTestComponent: React.FC = () => {
   useEffect(() => {
     isPausedRef.current = isPaused;
   }, [isPaused]);
+  const startTimeRef = useRef<number | null>(null);
+  const accumulatedTimeRef = useRef(0);
+  const animationFrameRef = useRef<number | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRenderingServiceRef = useRef<PlayerRenderingService | null>(null);
@@ -158,6 +162,40 @@ export const GameTestComponent: React.FC = () => {
     };
   }, [isMenuOpen, sendInputCallback]);
 
+  useEffect(() => {
+    const tick = () => {
+      if (startTimeRef.current !== null) {
+        const now = performance.now();
+        const elapsed = accumulatedTimeRef.current + (now - startTimeRef.current);
+        setElapsedTime(elapsed);
+        animationFrameRef.current = requestAnimationFrame(tick);
+      }
+    };
+
+    if (isRunning && !isPaused) {
+      // Start or resume
+      startTimeRef.current = performance.now();
+      animationFrameRef.current = requestAnimationFrame(tick);
+    } else {
+      // Pause or stop
+      if (animationFrameRef.current !== null) {
+        cancelAnimationFrame(animationFrameRef.current);
+        animationFrameRef.current = null;
+      }
+      if (startTimeRef.current !== null) {
+        // Save elapsed time up to pause
+        accumulatedTimeRef.current += performance.now() - startTimeRef.current;
+        startTimeRef.current = null;
+      }
+    }
+
+    return () => {
+      if (animationFrameRef.current !== null) {
+        cancelAnimationFrame(animationFrameRef.current);
+      }
+    };
+  }, [isRunning, isPaused]);
+
   // Handler for starting the game from the menu
   const handleMenuStart = (character: CharacterType, gameMode: "host" | "join") => {
     setSelectedCharacter(character);
@@ -201,6 +239,14 @@ export const GameTestComponent: React.FC = () => {
 
   const performanceStatus = StatsService.getPerformanceStatus(stats.fps);
 
+    // Time formatting
+  const formatTime = (milliseconds: number) => {
+    const totalSeconds = Math.floor(milliseconds / 1000);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+  };
+
   // Render menu or game UI based on state
   if (isMenuOpen) {
     return <MenuContainer onStart={handleMenuStart} initialStep={menuStep} />;
@@ -212,7 +258,7 @@ export const GameTestComponent: React.FC = () => {
       ref={rootRef}
       style={{
         backgroundImage: "url('/images/TileSets/Water.png')",
-        backgroundSize: "auto",
+        backgroundSize: "contain",
         backgroundRepeat: "no-repeat",
         backgroundPosition: "center",
         minHeight: "100vh",
@@ -331,13 +377,22 @@ export const GameTestComponent: React.FC = () => {
                 {performanceStatus.status}
               </div>
             </div>
+            {/* Timer display */}
+            <div>
+              <div style={{ fontSize: "12px", opacity: 0.7 }}>Time</div>
+              <div style={{ fontSize: "24px", fontWeight: "bold" }}>
+                {formatTime(elapsedTime)}
+              </div>
+              <div style={{ fontSize: "10px", opacity: 0.7 }}>
+                {isPaused ? "Paused" : "Running"}
+              </div>
+            </div>
             <div>
               <div style={{ fontSize: "12px", opacity: 0.7 }}>Character</div>
               <div style={{ fontSize: "18px", fontWeight: "bold" }}>{selectedCharacter}</div>
               <div style={{ fontSize: "10px", opacity: 0.7 }}>{selectedCharacter?.charAt(0)}</div>
             </div>
           </div>
-
           {/* Game canvas */}
           <div
             ref={containerRef}
