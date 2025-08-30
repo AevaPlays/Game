@@ -11,10 +11,9 @@ export interface InventoryItem {
 }
 
 export class InventoryRenderingService {
-  private container: HTMLElement;
+  
 
-  constructor(container: HTMLElement) {
-    this.container = container;
+  constructor() {
     this.renderInitialInventory();
   }
 
