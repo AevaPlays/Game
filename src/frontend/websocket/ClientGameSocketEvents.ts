@@ -55,6 +55,18 @@ export class ClientGameSocketEvents {
       // You should display this error to the user
       alert(`Error: ${data.message}`);
     });
+
+    this.socket.on("lobby_state", (data) => {
+      if (data.players) {
+        console.log("[Client] Received lobby state:", data.players);
+        // Dispatch a custom event with the player list
+        const event = new CustomEvent("lobbyStateUpdate", { detail: data.players });
+        window.dispatchEvent(event);
+        if (this.playerRenderingService) {
+          this.playerRenderingService.renderPlayers(data.players);
+        }
+      }
+    });
   }
 
   /**
@@ -200,13 +212,6 @@ export class ClientGameSocketEvents {
       if (data.player && this.playerRenderingService) {
         console.log("[Client] Another player joined:", data.player);
         this.playerRenderingService.createPlayerElement(data.player);
-      }
-    });
-
-    this.socket.on("lobby_state", (data) => {
-      if (data.players && this.playerRenderingService) {
-        console.log("[Client] Received lobby state:", data.players);
-        this.playerRenderingService.renderPlayers(data.players);
       }
     });
 

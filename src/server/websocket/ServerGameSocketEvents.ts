@@ -81,8 +81,13 @@ export function registerServerGameSocketEvents(io: Server): void {
         const newPlayer = room.playerLogicService.addPlayer(characterType, playerId);
         // Notify others in the room about the new player
         socket.to(roomCode).emit("player_joined", { player: newPlayer });
-        // Send the full list of current players to the new player
-        socket.emit("lobby_state", { players: room.playerLogicService.getPlayers() });
+        // Send the full list of current players to everyone in the room
+        const players = room.playerLogicService.getPlayers();
+        console.log(
+          "[Server] Emitting lobby_state with players:",
+          JSON.stringify(players, null, 2)
+        );
+        io.to(roomCode).emit("lobby_state", { players: players });
 
         console.log(`[Server] Player ${playerId} joined room ${roomCode}`);
       }

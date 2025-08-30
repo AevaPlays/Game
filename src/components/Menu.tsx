@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { clientSocketService } from "../frontend/websocket/ClientGameSocketEvents";
-import { CharacterType } from "../shared/types/PlayerTypes";
+import { CharacterType, Player } from "../shared/types/PlayerTypes";
 
 interface MenuContainerProps {
   onStart: (character: CharacterType, mode: "host" | "join", roomCode?: string) => void;
@@ -18,6 +18,7 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
   const [mode, setMode] = useState<"host" | "join" | null>(null);
   const [roomCode, setRoomCode] = useState<string>("");
   const [displayRoomCode, setDisplayRoomCode] = useState<string>("Generating...");
+  const [players, setPlayers] = useState<Player[]>([]);
 
   useEffect(() => {
     const handleRoomCreated = (data: { roomCode: string }) => {
@@ -32,6 +33,19 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
 
     return () => {
       clientSocketService.off("room_created", handleRoomCreated);
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleLobbyUpdate = (event: Event) => {
+      const customEvent = event as CustomEvent<Player[]>;
+      setPlayers(customEvent.detail);
+    };
+
+    window.addEventListener("lobbyStateUpdate", handleLobbyUpdate);
+
+    return () => {
+      window.removeEventListener("lobbyStateUpdate", handleLobbyUpdate);
     };
   }, []);
 
@@ -286,6 +300,16 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
             <br />
             Share the room code with your friends!
           </p>
+          <div style={{ margin: "20px 0", textAlign: "left" }}>
+            <h4>Players in lobby:</h4>
+            <ul style={{ listStyle: "none", padding: 0 }}>
+              {players.map((player, index) => (
+                <li key={player.id} style={{ padding: "5px 0" }}>
+                  {index + 1}. {player.charactername}
+                </li>
+              ))}
+            </ul>
+          </div>
           <button
             style={{
               padding: "12px 24px",
