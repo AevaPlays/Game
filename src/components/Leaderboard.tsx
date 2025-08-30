@@ -37,23 +37,20 @@ const Leaderboard = () => {
   return (
     <div style={leaderboardContainerStyle}>
       <h2 style={leaderboardTitleStyle}>Leaderboard</h2>
-      <ul style={leaderboardListStyle}>
-        <li style={leaderboardListItemStyle}>
-          <span>1.</span>
-          <span>-</span>
-        </li>
-        <li style={leaderboardListItemStyle}>
-          <span>2.</span>
-          <span>-</span>
-        </li>
-        <li style={leaderboardListItemStyle}>
-          <span>3.</span>
-          <span>-</span>
-        </li>
-        <li style={{ ...leaderboardListItemStyle, borderBottom: "none" }}>
-          <span>4.</span>
-          <span>-</span>
-        </li>
+      <ul id="leaderboard-list" style={leaderboardListStyle}>
+        {[...Array(4)].map((_, index) => (
+          <li
+            key={index}
+            style={{
+              ...leaderboardListItemStyle,
+              ...(index === 3 ? { borderBottom: "none" } : {}),
+            }}
+          >
+            <span>{index + 1}. </span>
+            <span id={`leaderboard-name-${index}`}>-</span>
+            <span id={`leaderboard-score-${index}`}>-</span>
+          </li>
+        ))}
       </ul>
     </div>
   );
