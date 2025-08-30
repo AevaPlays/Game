@@ -5,6 +5,7 @@ import { ResourceLogicService } from "../services/ResourceLogicService";
 import { ResourceManager } from "../services/ResourceManager";
 import { GameRoom } from "../types/GameRoom";
 import { AVAILABLE_CHARACTERS, CharacterType } from "../../shared/types/PlayerTypes";
+import { LeaderboardLogicService } from "../services/LeaderboardLogicService";
 
 export function registerServerGameSocketEvents(io: Server): void {
   const rooms = new Map<string, GameRoom>();
@@ -41,11 +42,13 @@ export function registerServerGameSocketEvents(io: Server): void {
             spawnInterval: 4000,
             maxResourcesOnMap: 8,
           });
+          const leaderboardLogicService = new LeaderboardLogicService();
 
           rooms.set(roomCode, {
             playerLogicService,
             resourceLogicService,
             resourceManager,
+            leaderboardLogicService,
             gameStateInterval: null,
             resourceSpawnInterval: null,
             gameStarted: false,
@@ -193,6 +196,12 @@ export function registerServerGameSocketEvents(io: Server): void {
             inventory: inventorySummary.inventory,
             totalScore: inventorySummary.totalScore,
           });
+
+          // Get sorted players and broadcast leaderboard update
+          const sortedPlayers = room.leaderboardLogicService.getSortedPlayers(
+            room.playerLogicService.getPlayers()
+          );
+          io.to(roomCode).emit("leaderboard_updated", { players: sortedPlayers });
         }
       } else {
         // Optionally, send move rejection to the specific client
