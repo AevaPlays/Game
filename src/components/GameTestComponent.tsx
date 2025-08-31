@@ -8,7 +8,7 @@ import { InputService } from "@/frontend/services/InputService";
 import { InventoryRenderingService } from "@/frontend/services/InventoryRenderingService";
 import { MenuContainer } from "./Menu";
 import { GameLoopService } from "@/frontend/services/GameLoopService";
-import { CharacterType } from "@/shared/types/PlayerTypes";
+import { CharacterType} from "@/shared/types/PlayerTypes";
 import Inventory from "./Inventory";
 import Leaderboard from "./Leaderboard";
 import { TileRenderingService } from "@/frontend/services/TileRenderingService";
@@ -26,6 +26,8 @@ export const GameTestComponent: React.FC = () => {
   const [isPaused, setIsPaused] = useState(false);
   const [pausedBy, setPausedBy] = useState<number | null>(null);
   const isPausedRef = useRef(isPaused);
+  //const [isWin, setIsWin] = useState(false);
+  //const [winnerId, setWinnerId] = useState<number | null>(null);
 
   useEffect(() => {
     isPausedRef.current = isPaused;
@@ -63,6 +65,13 @@ export const GameTestComponent: React.FC = () => {
     inputServiceRef.current?.cleanup?.();
     statsServiceRef.current?.stopMeasuring();
     gameLoopServiceRef.current?.stop();
+    setElapsedTime(0);
+    startTimeRef.current = null;
+    accumulatedTimeRef.current = 0;
+    if (animationFrameRef.current !== null) {
+      cancelAnimationFrame(animationFrameRef.current);
+      animationFrameRef.current = null;
+    }
     setIsRunning(false);
     setIsPaused(false);
     setPausedBy(null);
