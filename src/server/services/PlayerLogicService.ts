@@ -219,6 +219,16 @@ export class PlayerLogicService extends EventEmitter {
       // Remove the resource from map
       this.resourceLogicService.removeResource(resourceId);
 
+      // Check for win condition
+      if (updatedPlayer.score >= 20) {
+        // Emit a game_win event with the winner's details, including all players
+        this.emit("game_win", {
+          winnerId: updatedPlayer.id,
+          winnerScore: updatedPlayer.score,
+          players: this.getPlayers(),
+        });
+      }
+
       // Get inventory summary for detailed logging
       const inventorySummary = this.getPlayerInventorySummary(playerId);
       if (inventorySummary) {
@@ -364,5 +374,26 @@ export class PlayerLogicService extends EventEmitter {
       playerCount: this.getPlayerCount(),
       timestamp: Date.now(),
     };
+  }
+
+  /**
+   * Checks for a winner based on the highest score after the timer runs out.
+   * Emits a game_win event with the winner's details.
+   */
+  public checkTimeUpWinner(): void {
+    const players = this.getPlayers();
+    if (players.length === 0) {
+      return;
+    }
+
+    // Sort players by score in descending order
+    const sortedPlayers = [...players].sort((a, b) => b.score - a.score);
+    const winner = sortedPlayers[0];
+
+    this.emit("game_win", {
+      winnerId: winner.id,
+      winnerScore: winner.score,
+      players: players,
+    });
   }
 }

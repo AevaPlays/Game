@@ -7,6 +7,9 @@ import { GameRoom } from "../types/GameRoom";
 import { AVAILABLE_CHARACTERS, CharacterType } from "../../shared/types/PlayerTypes";
 import { LeaderboardLogicService } from "../services/LeaderboardLogicService";
 
+// The constant for the game duration (2 minutes in milliseconds)
+const GAME_DURATION = 2 * 60 * 1000;
+
 export function registerServerGameSocketEvents(io: Server): void {
   const rooms = new Map<string, GameRoom>();
 
@@ -51,12 +54,39 @@ export function registerServerGameSocketEvents(io: Server): void {
             leaderboardLogicService,
             gameStateInterval: null,
             resourceSpawnInterval: null,
+            gameEndTimer: null, // Initialize the timer to null
             gameStarted: false,
             resourceSpawnLoopStarted: false,
             socketPlayerMap: new Map(),
+            isWin: false,
           });
           console.log(`[Server] New room created: ${roomCode}`);
           socket.emit("room_created", { roomCode });
+
+          // Add a listener for the game_win event from the PlayerLogicService
+          playerLogicService.on("game_win", (payload) => {
+            const room = rooms.get(roomCode!);
+            if (room && !room.isWin) {
+              room.isWin = true;
+              // Clear game loops
+              if (room.gameStateInterval) {
+                clearInterval(room.gameStateInterval);
+                room.gameStateInterval = null;
+              }
+              if (room.resourceSpawnInterval) {
+                clearInterval(room.resourceSpawnInterval);
+                room.resourceSpawnInterval = null;
+              }
+              // Clear the game end timer
+              if (room.gameEndTimer) {
+                clearTimeout(room.gameEndTimer);
+                room.gameEndTimer = null;
+              }
+              // Broadcast the win event to all clients
+              io.to(roomCode!).emit("game_win", payload);
+              console.log(`[Server] Game ended in room ${roomCode}. Winner: ${payload.winnerId}`);
+            }
+          });
         }
 
         if (!roomCode || !rooms.has(roomCode)) {
@@ -96,10 +126,19 @@ export function registerServerGameSocketEvents(io: Server): void {
     socket.on("game_start", (data: { roomCode: string }) => {
       const { roomCode } = data;
       const room = rooms.get(roomCode);
-      if (!room) return;
+      if (!room || room.isWin) return;
 
       const { playerLogicService, resourceLogicService, resourceManager } = room;
       room.gameStarted = true;
+
+      // Clear any existing timer and set a new one
+      if (room.gameEndTimer) {
+        clearTimeout(room.gameEndTimer);
+      }
+      room.gameEndTimer = setTimeout(() => {
+        console.log(`[Server] Game timer ended for room ${roomCode}. Checking for winner...`);
+        playerLogicService.checkTimeUpWinner();
+      }, GAME_DURATION);
 
       io.to(roomCode).emit("game_started", {
         gameState: playerLogicService.getGameState(),
@@ -136,7 +175,8 @@ export function registerServerGameSocketEvents(io: Server): void {
       const roomCode = socket.data.roomCode;
       const room = rooms.get(roomCode);
       const playerId = socket.data.playerId;
-      if (room && playerId && room.playerLogicService.pauseGame(playerId)) {
+      // Add checks for roomCode and playerId
+      if (room && playerId && !room.isWin && room.playerLogicService.pauseGame(playerId)) {
         io.to(roomCode).emit("game_paused", { pausedBy: playerId, ts: Date.now() });
       }
     });
@@ -146,7 +186,8 @@ export function registerServerGameSocketEvents(io: Server): void {
       const roomCode = socket.data.roomCode;
       const room = rooms.get(roomCode);
       const playerId = socket.data.playerId;
-      if (room && playerId && room.playerLogicService.resumeGame(playerId)) {
+      // Add checks for roomCode and playerId
+      if (room && playerId && !room.isWin && room.playerLogicService.resumeGame(playerId)) {
         io.to(roomCode).emit("game_resumed", { by: playerId, ts: Date.now() });
       } else {
         socket.emit("resume_failed", { reason: "Only the player who paused the game can resume." });
@@ -156,7 +197,7 @@ export function registerServerGameSocketEvents(io: Server): void {
     socket.on("player_input", (data) => {
       const roomCode = socket.data.roomCode;
       const room = rooms.get(roomCode);
-      if (!room || !room.gameStarted || room.playerLogicService.getIsGamePaused()) return;
+      if (!room || !room.gameStarted || room.playerLogicService.getIsGamePaused() || room.isWin) return;
 
       const playerId = room.socketPlayerMap.get(socket.id);
       if (playerId === undefined) return;
@@ -257,6 +298,11 @@ export function registerServerGameSocketEvents(io: Server): void {
         clearInterval(room.resourceSpawnInterval);
         room.resourceSpawnInterval = null;
         room.resourceSpawnLoopStarted = false;
+      }
+      // Clear the game end timer
+      if (room.gameEndTimer) {
+        clearTimeout(room.gameEndTimer);
+        room.gameEndTimer = null;
       }
       // Clear server-side state (players/resources)
       if (room.playerLogicService && typeof room.playerLogicService.clear === "function") {

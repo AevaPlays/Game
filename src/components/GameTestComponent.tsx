@@ -8,11 +8,12 @@ import { InputService } from "@/frontend/services/InputService";
 import { InventoryRenderingService } from "@/frontend/services/InventoryRenderingService";
 import { MenuContainer } from "./Menu";
 import { GameLoopService } from "@/frontend/services/GameLoopService";
-import { CharacterType} from "@/shared/types/PlayerTypes";
+import { CharacterType, GameWinEvent, Player } from "@/shared/types/PlayerTypes";
 import Inventory from "./Inventory";
 import Leaderboard from "./Leaderboard";
 import { TileRenderingService } from "@/frontend/services/TileRenderingService";
 import { LeaderboardRenderingService } from "@/frontend/services/LeaderboardRenderingService";
+import WinMenu from "./WinMenu";
 
 export const GameTestComponent: React.FC = () => {
   const [elapsedTime, setElapsedTime] = useState(0);
@@ -26,8 +27,10 @@ export const GameTestComponent: React.FC = () => {
   const [isPaused, setIsPaused] = useState(false);
   const [pausedBy, setPausedBy] = useState<number | null>(null);
   const isPausedRef = useRef(isPaused);
-  //const [isWin, setIsWin] = useState(false);
-  //const [winnerId, setWinnerId] = useState<number | null>(null);
+  const [isWin, setIsWin] = useState(false);
+  const [winnerId, setWinnerId] = useState<number | null>(null);
+  const [winnerScore, setWinnerScore] = useState<number | null>(null);
+  const [players, setPlayers] = useState<Player[]>([]);
 
   useEffect(() => {
     isPausedRef.current = isPaused;
@@ -75,6 +78,10 @@ export const GameTestComponent: React.FC = () => {
     setIsRunning(false);
     setIsPaused(false);
     setPausedBy(null);
+    setIsWin(false); // Reset win state
+    setWinnerId(null); // Reset winner ID
+    setWinnerScore(null); // Reset winner score
+    setPlayers([]); // Reset players state
     setMenuStep("mode");
     setIsMenuOpen(true);
   }, []); // Empty dependency array, this function is stable
@@ -220,6 +227,7 @@ export const GameTestComponent: React.FC = () => {
   };
 
   const handleStart = () => {
+    if (isWin) return;
     if (!isRunning && selectedCharacter) {
       clientSocketService.emitGameStart();
       console.log("Sent game_start event to server", { selectedCharacter });
@@ -237,6 +245,7 @@ export const GameTestComponent: React.FC = () => {
 
   // Handler for the pause button
   const handlePauseToggle = () => {
+    if (isWin) return;
     if (!isRunning || !selectedCharacter) return;
 
     const newPausedState = !isPaused;
@@ -263,9 +272,47 @@ export const GameTestComponent: React.FC = () => {
     return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
   };
 
-  // Render menu or game UI based on state
+  // Listen for the game_win event
+  useEffect(() => {
+    const onGameWin = (payload: GameWinEvent) => {
+      console.log("GAME WIN EVENT", payload);
+      setIsWin(true);
+      setWinnerId(payload.winnerId);
+      setWinnerScore(payload.winnerScore);
+      setPlayers(payload.players);
+
+      // Stop loop + cancel animations
+      gameLoopServiceRef.current?.stop();
+      if (animationFrameRef.current !== null) {
+        cancelAnimationFrame(animationFrameRef.current);
+        animationFrameRef.current = null;
+      }
+      setIsRunning(false);
+      setIsPaused(false);
+    };
+
+    clientSocketService.onGameWin(onGameWin);
+
+    return () => {
+      clientSocketService.off("game_win", onGameWin);
+    };
+  }, []);
+
+  // Render menu, game UI, or win screen based on state
   if (isMenuOpen) {
     return <MenuContainer onStart={handleMenuStart} initialStep={menuStep} />;
+  }
+
+  if (isWin) {
+    return (
+      <WinMenu
+        winnerId={winnerId!}
+        winnerScore={winnerScore!}
+        currentPlayerId={playerRenderingServiceRef.current?.getCurrentPlayerId() ?? null}
+        players={players}
+        onPlayAgain={resetGameState}
+      />
+    );
   }
 
   // Game UI
@@ -295,7 +342,6 @@ export const GameTestComponent: React.FC = () => {
         }}
       >
         <Inventory />
-
         {/*Connection*/}
         <div
           style={{
@@ -319,7 +365,6 @@ export const GameTestComponent: React.FC = () => {
           >
             {isConnected ? "🟢 Connected" : "🔴 Disconnected"} - {selectedCharacter}
           </div>
-
           <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
             {mode === "host" && (
               <button
@@ -367,7 +412,6 @@ export const GameTestComponent: React.FC = () => {
               ⏹️ Quit
             </button>
           </div>
-
           {/* Stats */}
           <div
             style={{
@@ -423,7 +467,6 @@ export const GameTestComponent: React.FC = () => {
             }}
           />
         </div>
-
         {/* Leaderboard */}
         <Leaderboard />
       </div>

@@ -13,4 +13,6 @@ export interface GameRoom {
   gameStarted: boolean;
   resourceSpawnLoopStarted: boolean;
   socketPlayerMap: Map<string, number>;
+  isWin: boolean;
+  gameEndTimer: NodeJS.Timeout | null;
 }

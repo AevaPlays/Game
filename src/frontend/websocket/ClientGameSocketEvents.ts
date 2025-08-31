@@ -3,7 +3,7 @@ import { PlayerRenderingService } from "../services/PlayerRenderingService";
 import { ResourceRenderingService } from "../services/ResourceRenderingService";
 import { InventoryRenderingService } from "../services/InventoryRenderingService";
 import { LeaderboardRenderingService } from "../services/LeaderboardRenderingService";
-import { CharacterType, Player } from "../../shared/types/PlayerTypes";
+import { CharacterType, Player, GameWinEvent } from "../../shared/types/PlayerTypes";
 
 type GameStartedEventData = {
   gameState: { players: Player[]; playerCount: number; timestamp: number };
@@ -23,6 +23,7 @@ export class ClientGameSocketEvents {
   private setIsRunning: ((isRunning: boolean) => void) | null = null;
   private localPlayerId: number | null = null; // Store player ID locally
   private roomCode: string | null = null;
+  private onGameWinCallback: ((payload: GameWinEvent) => void) | null = null;
 
   constructor() {
     // The constructor's only job is to establish the connection.
@@ -125,6 +126,10 @@ export class ClientGameSocketEvents {
 
   public registerIsRunningHandler(setIsRunning: (isRunning: boolean) => void) {
     this.setIsRunning = setIsRunning;
+  }
+
+  public onGameWin(callback: (payload: GameWinEvent) => void) {
+    this.onGameWinCallback = callback;
   }
 
   public joinGame(data: {
@@ -260,6 +265,13 @@ export class ClientGameSocketEvents {
     this.socket.on("leaderboard_updated", (data: { players: Player[] }) => {
       if (data.players && this.leaderboardRenderingService) {
         this.leaderboardRenderingService.renderLeaderboard(data.players);
+      }
+    });
+
+    this.socket.on("game_win", (data: GameWinEvent) => {
+      console.log(`Game has a winner! Player ID: ${data.winnerId} with score: ${data.winnerScore}`);
+      if (this.onGameWinCallback) {
+        this.onGameWinCallback(data);
       }
     });
   }

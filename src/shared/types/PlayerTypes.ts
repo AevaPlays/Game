@@ -33,3 +33,9 @@ export const AVAILABLE_CHARACTERS = [
 ] as const;
 
 export type CharacterType = (typeof AVAILABLE_CHARACTERS)[number];
+
+export interface GameWinEvent {
+  winnerId: number;
+  winnerScore: number;
+  players: Player[];
+}
