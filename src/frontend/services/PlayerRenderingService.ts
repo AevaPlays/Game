@@ -2,22 +2,38 @@ import { Player, CharacterType } from "../../shared/types/PlayerTypes";
 
 /**
  * PlayerRenderingService handles player visual representation (client-side)
- * Only handles DOM operations and rendering
+ * Separates state management from DOM rendering
  */
 export class PlayerRenderingService {
   private playerElements: Map<number, HTMLElement> = new Map();
   private container: HTMLElement;
   private currentPlayerId: number | null = null;
+  // Internal state - updated by socket events, read by render loop
+  private playersState: Map<number, Player> = new Map();
 
   constructor(container: HTMLElement) {
     this.container = container;
   }
 
   /**
-   * Renders all players based on the current game state.
-   * Creates, updates, or removes player elements as needed.
+   * Updates internal player state based on server data.
    */
-  public renderPlayers(players: Player[]): void {
+  public updatePlayerState(players: Player[]): void {
+    // Clear existing state
+    this.playersState.clear();
+
+    // Update internal state with new player data
+    players.forEach((player) => {
+      this.playersState.set(player.id, { ...player }); // Deep copy to avoid reference issues
+    });
+  }
+
+  /**
+   * Renders all players based on current internal state.
+   * Called by the game loop via rAF.
+   */
+  public renderPlayers(): void {
+    const players = Array.from(this.playersState.values());
     const serverPlayerIds = new Set(players.map((p) => p.id));
 
     // Update or create player visuals
@@ -35,6 +51,20 @@ export class PlayerRenderingService {
         this.removePlayerElement(playerId);
       }
     });
+  }
+
+  /**
+   * Updates state for a single player (for individual events like player_joined)
+   */
+  public updateSinglePlayerState(player: Player): void {
+    this.playersState.set(player.id, { ...player });
+  }
+
+  /**
+   * Removes a player from internal state (for player_left events)
+   */
+  public removeSinglePlayerState(playerId: number): void {
+    this.playersState.delete(playerId);
   }
 
   public setCurrentPlayer(playerId: number): void {
@@ -113,14 +143,14 @@ export class PlayerRenderingService {
       Knight: "#4682B4",
       Archer: "#228B22",
       Warrior: "#DC143C",
-      Mage: "#9932CC",
-      Rogue: "#2F4F4F",
+      Cleric: "#FFD700",
+      Werebear: "#8B4513",
     };
     return colors[characterType] || "#FF0000";
   }
 
   /**
-   * Clean up all player elements
+   * Clean up all player elements and internal state
    */
   public cleanup(): void {
     // Remove all player elements from DOM
@@ -130,6 +160,7 @@ export class PlayerRenderingService {
       }
     });
     this.playerElements.clear();
+    this.playersState.clear(); // Clear internal state as well
 
     // Clear all game-player elements as backup cleanup
     const existingPlayers = this.container.querySelectorAll(".game-player");
