@@ -144,11 +144,18 @@ export const GameTestComponent: React.FC = () => {
     });
     statsServiceRef.current.startMeasuring();
 
-    // TODO: Initialize GameLoopService
+
     gameLoopServiceRef.current = new GameLoopService(() => {
-      // The rendering loop is driven by requestAnimationFrame, but for now,
-      // the core logic is event-driven from the server.
+      // This callback can be used for game logic updates if needed
+      // The actual rendering is handled by GameLoopService itself
     });
+
+    // Register only the rendering services that need rAF 
+    gameLoopServiceRef.current.registerRenderingServices(
+      playerRenderingServiceRef.current,
+      resourceRenderingServiceRef.current
+    );
+
     gameLoopServiceRef.current.start();
 
     return () => {
@@ -239,7 +246,7 @@ export const GameTestComponent: React.FC = () => {
 
   const performanceStatus = StatsService.getPerformanceStatus(stats.fps);
 
-    // Time formatting
+  // Time formatting
   const formatTime = (milliseconds: number) => {
     const totalSeconds = Math.floor(milliseconds / 1000);
     const minutes = Math.floor(totalSeconds / 60);
@@ -380,9 +387,7 @@ export const GameTestComponent: React.FC = () => {
             {/* Timer display */}
             <div>
               <div style={{ fontSize: "12px", opacity: 0.7 }}>Time</div>
-              <div style={{ fontSize: "24px", fontWeight: "bold" }}>
-                {formatTime(elapsedTime)}
-              </div>
+              <div style={{ fontSize: "24px", fontWeight: "bold" }}>{formatTime(elapsedTime)}</div>
               <div style={{ fontSize: "10px", opacity: 0.7 }}>
                 {isPaused ? "Paused" : "Running"}
               </div>
