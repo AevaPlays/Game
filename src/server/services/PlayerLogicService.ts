@@ -220,7 +220,7 @@ export class PlayerLogicService extends EventEmitter {
       this.resourceLogicService.removeResource(resourceId);
 
       // Check for win condition
-      if (updatedPlayer.score >= 20) {
+      if (updatedPlayer.score >= 100) {
         // Emit a game_win event with the winner's details, including all players
         this.emit("game_win", {
           winnerId: updatedPlayer.id,
