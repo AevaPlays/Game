@@ -177,7 +177,11 @@ export function registerServerGameSocketEvents(io: Server): void {
       const playerId = socket.data.playerId;
       // Add checks for roomCode and playerId
       if (room && playerId && !room.isWin && room.playerLogicService.pauseGame(playerId)) {
-        io.to(roomCode).emit("game_paused", { pausedBy: playerId, ts: Date.now() });
+        io.to(roomCode).emit("game_paused", {
+          gameState: room.playerLogicService.getGameState(),
+          actor: playerId,
+          ts: Date.now(),
+        });
       }
     });
 
@@ -188,7 +192,11 @@ export function registerServerGameSocketEvents(io: Server): void {
       const playerId = socket.data.playerId;
       // Add checks for roomCode and playerId
       if (room && playerId && !room.isWin && room.playerLogicService.resumeGame(playerId)) {
-        io.to(roomCode).emit("game_resumed", { by: playerId, ts: Date.now() });
+        io.to(roomCode).emit("game_resumed", {
+          gameState: room.playerLogicService.getGameState(),
+          actor: playerId,
+          ts: Date.now(),
+        });
       } else {
         socket.emit("resume_failed", { reason: "Only the player who paused the game can resume." });
       }
@@ -197,7 +205,8 @@ export function registerServerGameSocketEvents(io: Server): void {
     socket.on("player_input", (data) => {
       const roomCode = socket.data.roomCode;
       const room = rooms.get(roomCode);
-      if (!room || !room.gameStarted || room.playerLogicService.getIsGamePaused() || room.isWin) return;
+      if (!room || !room.gameStarted || room.playerLogicService.getIsGamePaused() || room.isWin)
+        return;
 
       const playerId = room.socketPlayerMap.get(socket.id);
       if (playerId === undefined) return;

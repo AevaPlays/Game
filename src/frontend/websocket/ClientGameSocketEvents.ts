@@ -10,6 +10,16 @@ type GameStartedEventData = {
   actor: number;
 };
 
+type GamePausedEventData = {
+  gameState: { players: Player[] };
+  actor: number;
+};
+
+type GameResumedEventData = {
+  gameState: { players: Player[] };
+  actor: number;
+};
+
 const SERVER_URL = undefined; //this will default to window.location
 export class ClientGameSocketEvents {
   private socket: Socket;
@@ -19,7 +29,7 @@ export class ClientGameSocketEvents {
   private inventoryRenderingService: InventoryRenderingService | null = null;
   private leaderboardRenderingService: LeaderboardRenderingService | null = null;
   private setPaused: ((isPaused: boolean) => void) | null = null;
-  private setPausedBy: ((pausedBy: number | null) => void) | null = null;
+  private setActor: ((actor: number | null) => void) | null = null;
   private setIsRunning: ((isRunning: boolean) => void) | null = null;
   private localPlayerId: number | null = null; // Store player ID locally
   private roomCode: string | null = null;
@@ -118,10 +128,10 @@ export class ClientGameSocketEvents {
 
   public registerPauseHandlers(
     setPaused: (isPaused: boolean) => void,
-    setPausedBy: (pausedBy: number | null) => void
+    setActor: (actor: number | null) => void
   ) {
     this.setPaused = setPaused;
-    this.setPausedBy = setPausedBy;
+    this.setActor = setActor;
   }
 
   public registerIsRunningHandler(setIsRunning: (isRunning: boolean) => void) {
@@ -182,11 +192,14 @@ export class ClientGameSocketEvents {
     }
   }
 
-  //Todo: update data and loggers for other event to include character name - same as game_started
+  private findPlayerById(players: Player[], playerId: number): Player | undefined {
+    return players.find((p) => p.id === playerId);
+  }
+
   private registerGameEvents(): void {
     // Initial game state from server
     this.socket.on("game_started", (data: GameStartedEventData) => {
-      const host = data.gameState.players.find((p) => p.id === data.actor);
+      const host = this.findPlayerById(data.gameState.players, data.actor);
       console.log(`Player ${host?.charactername} started the game`);
       if (this.setIsRunning) {
         this.setIsRunning(true);
@@ -231,16 +244,18 @@ export class ClientGameSocketEvents {
       console.warn("Move rejected:", data);
     });
 
-    this.socket.on("game_paused", (data: { pausedBy: number }) => {
-      console.log(`Game paused by ${data.pausedBy}`);
+    this.socket.on("game_paused", (data: GamePausedEventData) => {
+      const player = this.findPlayerById(data.gameState.players, data.actor);
+      console.log(`Game paused by ${player?.charactername}`);
       if (this.setPaused) this.setPaused(true);
-      if (this.setPausedBy) this.setPausedBy(data.pausedBy);
+      if (this.setActor) this.setActor(data.actor);
     });
 
-    this.socket.on("game_resumed", () => {
-      console.log(`Game resumed`);
+    this.socket.on("game_resumed", (data: GameResumedEventData) => {
+      const player = this.findPlayerById(data.gameState.players, data.actor);
+      console.log(`Game resumed by ${player?.charactername}`);
       if (this.setPaused) this.setPaused(false);
-      if (this.setPausedBy) this.setPausedBy(null);
+      if (this.setActor) this.setActor(null);
     });
 
     this.socket.on("resources_updated", (data) => {
