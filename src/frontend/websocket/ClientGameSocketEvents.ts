@@ -26,7 +26,6 @@ export class ClientGameSocketEvents {
 
   constructor() {
     // The constructor's only job is to establish the connection.
-    // This happens the moment 'new ClientGameSocketEvents()' is called.
     this.socket = io(SERVER_URL, {
       reconnectionAttempts: 5,
       reconnectionDelay: 3000,
@@ -63,7 +62,7 @@ export class ClientGameSocketEvents {
         const event = new CustomEvent("lobbyStateUpdate", { detail: data.players });
         window.dispatchEvent(event);
         if (this.playerRenderingService) {
-          this.playerRenderingService.renderPlayers(data.players);
+          this.playerRenderingService.updatePlayerState(data.players);
         }
       }
     });
@@ -190,7 +189,7 @@ export class ClientGameSocketEvents {
 
       if (data.gameState && data.gameState.players) {
         if (this.playerRenderingService) {
-          this.playerRenderingService.renderPlayers(data.gameState.players);
+          this.playerRenderingService.updatePlayerState(data.gameState.players);
         }
       }
     });
@@ -198,27 +197,27 @@ export class ClientGameSocketEvents {
     // Game state updates from the server broadcast
     this.socket.on("game_state_updated", (data) => {
       if (data.gameState && data.gameState.players && this.playerRenderingService) {
-        this.playerRenderingService.renderPlayers(data.gameState.players);
+        this.playerRenderingService.updatePlayerState(data.gameState.players);
       }
     });
 
     this.socket.on("player_created", (data) => {
       if (data.player && this.playerRenderingService) {
-        this.playerRenderingService.createPlayerElement(data.player);
+        this.playerRenderingService.updateSinglePlayerState(data.player);
       }
     });
 
     this.socket.on("player_joined", (data) => {
       if (data.player && this.playerRenderingService) {
         console.log("[Client] Another player joined:", data.player);
-        this.playerRenderingService.createPlayerElement(data.player);
+        this.playerRenderingService.updateSinglePlayerState(data.player);
       }
     });
 
     this.socket.on("player_left", (data) => {
       if (data.playerId && this.playerRenderingService) {
         console.log("[Client] Player left:", data.playerId);
-        this.playerRenderingService.removePlayerElement(data.playerId);
+        this.playerRenderingService.removeSinglePlayerState(data.playerId);
       }
     });
 
@@ -241,7 +240,7 @@ export class ClientGameSocketEvents {
 
     this.socket.on("resources_updated", (data) => {
       if (data.resources && this.resourceRenderingService) {
-        this.resourceRenderingService.renderResources(data.resources);
+        this.resourceRenderingService.updateResourceState(data.resources);
       }
     });
 
