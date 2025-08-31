@@ -1,5 +1,9 @@
+import { PlayerRenderingService } from "./PlayerRenderingService";
+import { ResourceRenderingService } from "./ResourceRenderingService";
+
 /**
- * Service to manage the game animation loop
+ * Service to manage the game animation loop and coordinate rendering
+ * Only handles game world objects that need smooth rAF-based rendering
  */
 export class GameLoopService {
   private isRunning: boolean = false;
@@ -7,6 +11,10 @@ export class GameLoopService {
   private lastUpdate: number = performance.now();
   private updateCallback: (deltaTime: number) => void;
   private updateInterval: number;
+
+  // Rendering services for game world objects only
+  private playerRenderingService: PlayerRenderingService | null = null;
+  private resourceRenderingService: ResourceRenderingService | null = null;
 
   /**
    * Initialize the GameLoopService
@@ -16,6 +24,17 @@ export class GameLoopService {
   constructor(updateCallback: (deltaTime: number) => void, updatesPerSecond: number = 10) {
     this.updateCallback = updateCallback;
     this.updateInterval = 1000 / updatesPerSecond;
+  }
+
+  /**
+   * Register rendering services that need rAF-based rendering
+   */
+  public registerRenderingServices(
+    playerRenderingService: PlayerRenderingService,
+    resourceRenderingService: ResourceRenderingService
+  ): void {
+    this.playerRenderingService = playerRenderingService;
+    this.resourceRenderingService = resourceRenderingService;
   }
 
   /**
@@ -86,16 +105,24 @@ export class GameLoopService {
   private gameLoop = (currentTime: number): void => {
     if (!this.isRunning) return;
 
-   const deltaTime = currentTime - this.lastUpdate;
+    const deltaTime = currentTime - this.lastUpdate;
 
-    // Only call the update function if enough time has passed
+    // Call the update callback for any logic updates
     if (deltaTime >= this.updateInterval) {
       this.lastUpdate = currentTime - (deltaTime % this.updateInterval);
       this.updateCallback(deltaTime);
     }
 
+    // Always render on every frame for smooth 60fps
+    this.renderFrame();
+
     // Always schedule the next frame immediately
     this.animationFrameId = requestAnimationFrame(this.gameLoop);
   };
 
+  // Render all game world elements
+  private renderFrame(): void {
+    this.resourceRenderingService?.renderResources();
+    this.playerRenderingService?.renderPlayers();
+  }
 }
