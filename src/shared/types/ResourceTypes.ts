@@ -8,6 +8,7 @@ export interface Position {
 export enum ResourceType {
   GOLD = "gold",
   FOOD = "food",
+  MUSHROOM = "mushroom",
 }
 
 // Resource configuration for each type
@@ -31,6 +32,12 @@ export const RESOURCE_CONFIGS: Record<ResourceType, ResourceConfig> = {
     baseValue: 5,
     color: "#f0073aff", // Red color
     symbol: "🍎",
+  },
+  [ResourceType.MUSHROOM]: {
+    name: "Mushroom",
+    baseValue: -15,
+    color: "#dfbbbbff", // Beige color
+    symbol: "🍄",
   },
 };
 

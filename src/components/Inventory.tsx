@@ -44,6 +44,12 @@ const Inventory = () => {
         </span>{" "}
         Food: <span id="inventory-item-food">0</span>
       </div>
+      <div style={inventoryItemStyle}>
+        <span role="img" aria-label="mushroom">
+          🍄
+        </span>{" "}
+        Mushroom: <span id="inventory-item-mushroom">0</span>
+      </div>
     </div>
   );
 };
