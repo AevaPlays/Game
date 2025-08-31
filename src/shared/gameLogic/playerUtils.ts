@@ -59,6 +59,7 @@ export function getInventorySummary(player: Player): {
   const counts: Record<ResourceType, number> = {
     [ResourceType.GOLD]: 0,
     [ResourceType.FOOD]: 0,
+    [ResourceType.MUSHROOM]: 0,
   };
 
   // Count each resource type
