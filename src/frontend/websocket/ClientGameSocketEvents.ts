@@ -62,8 +62,7 @@ export class ClientGameSocketEvents {
 
     this.socket.on("join_error", (data: { message: string }) => {
       console.error(`[Client] Failed to join room: ${data.message}`);
-      // You should display this error to the user
-      alert(`Error: ${data.message}`);
+      // The Menu component will handle displaying the error
     });
 
     this.socket.on("lobby_state", (data) => {

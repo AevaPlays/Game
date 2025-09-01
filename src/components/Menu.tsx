@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { clientSocketService } from "../frontend/websocket/ClientGameSocketEvents";
 import { CharacterType, Player } from "../shared/types/PlayerTypes";
 
@@ -21,6 +21,7 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
   const [players, setPlayers] = useState<Player[]>([]);
   const [takenCharacters, setTakenCharacters] = useState<CharacterType[]>([]);
   const [joinError, setJoinError] = useState<string>("");
+  const attemptedCharacterRef = useRef<CharacterType | null>(null);
 
   useEffect(() => {
     const handleRoomCreated = (data: { roomCode: string }) => {
@@ -38,13 +39,29 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
     };
 
     const handleJoinError = (data: { message: string }) => {
-      setJoinError(data.message);
-      // If it's a character taken error, stay on select screen to allow retry
-      if (data.message.includes("Character already taken")) {
-        setSelectedCharacter(null); // Reset selection
-      }
-    };
+      const message = data.message;
+      const charToMarkAsTaken = attemptedCharacterRef.current;
+      console.log("Join error:", message);
 
+      // If the error is about character being taken, add it to taken characters
+      if (message.includes("already taken") && charToMarkAsTaken) {
+        console.log("Adding character to taken list:", charToMarkAsTaken);
+        setTakenCharacters((prev) => {
+          // Avoid adding duplicates
+          if (prev.includes(charToMarkAsTaken)) {
+            return prev;
+          }
+          const newTaken = [...prev, charToMarkAsTaken];
+          console.log("New taken characters list:", newTaken);
+          return newTaken;
+        });
+      }
+
+      setSelectedCharacter(null);
+      attemptedCharacterRef.current = null; // Clear the attempted character
+      setJoinError(message);
+      setStep("select"); // Go back to character selection
+    };
     clientSocketService.onConnect(() => {
       console.log("Socket connected for menu.");
     });
@@ -65,6 +82,10 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
     const handleLobbyUpdate = (event: Event) => {
       const customEvent = event as CustomEvent<Player[]>;
       setPlayers(customEvent.detail);
+      // Successfully joined the game, transition to lobby
+      if (step === "select") {
+        setStep("lobby");
+      }
     };
 
     const handleProceedToGame = () => {
@@ -81,7 +102,7 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
       window.removeEventListener("lobbyStateUpdate", handleLobbyUpdate);
       window.removeEventListener("proceededToGame", handleProceedToGame);
     };
-  }, [selectedCharacter, mode, roomCode, onStart]);
+  }, [selectedCharacter, mode, roomCode, onStart, step]);
 
   const characters: Character[] = [
     { name: "Wizard", img: "images/Wizard-Menu.png" },
@@ -346,12 +367,12 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
             onClick={() => {
               if (selectedCharacter && mode) {
                 setJoinError(""); // Clear any previous errors
+                attemptedCharacterRef.current = selectedCharacter; // Track the character we're trying to join with
                 clientSocketService.joinGame({
                   mode,
                   characterType: selectedCharacter,
                   roomCode: mode === "join" ? roomCode : undefined,
                 });
-                setStep("lobby");
               }
             }}
             disabled={!selectedCharacter}
