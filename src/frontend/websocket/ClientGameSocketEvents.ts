@@ -20,6 +20,11 @@ type GameResumedEventData = {
   actor: number;
 };
 
+type GameRestartedEventData = {
+  gameState: { players: Player[] };
+  actor: number;
+};
+
 const SERVER_URL = undefined; //this will default to window.location
 export class ClientGameSocketEvents {
   private socket: Socket;
@@ -321,8 +326,9 @@ export class ClientGameSocketEvents {
       }
     });
 
-    this.socket.on("game_restarted", (data) => {
-      console.log(`Game restarted by host.`);
+    this.socket.on("game_restarted", (data: GameRestartedEventData) => {
+      const player = this.findPlayerById(data.gameState.players, data.actor);
+      console.log(`Game restarted by ${player?.charactername}`);
       // Dispatch custom event to trigger restart behavior in components
       window.dispatchEvent(new CustomEvent("gameRestarted", { detail: data }));
     });

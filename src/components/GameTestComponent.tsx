@@ -300,7 +300,6 @@ export const GameTestComponent: React.FC = () => {
   // Listen for game restart event
   useEffect(() => {
     const handleGameRestarted = () => {
-      console.log("Game restarted by host.");
       // Reset only the game state, not the UI state - stay in game world
       setElapsedTime(0);
       startTimeRef.current = null;
