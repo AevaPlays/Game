@@ -77,6 +77,14 @@ export class ClientGameSocketEvents {
         }
       }
     });
+
+    // Listen for proceed_to_game event from server
+    this.socket.on("proceeded_to_game", () => {
+      console.log("[Client] Received proceed_to_game event, transitioning to game");
+      // Dispatch a custom event to notify the Menu component to close
+      const event = new CustomEvent("proceededToGame");
+      window.dispatchEvent(event);
+    });
   }
 
   /**
@@ -189,6 +197,17 @@ export class ClientGameSocketEvents {
       this.socket.emit("game_resume", { roomCode: this.roomCode });
     } else {
       console.error("Cannot resume game, not in a room.");
+    }
+  }
+
+  /**
+   * Emit proceed_to_game event to server
+   */
+  public emitProceedToGame(): void {
+    if (this.roomCode) {
+      this.socket.emit("proceed_to_game", { roomCode: this.roomCode });
+    } else {
+      console.error("Cannot proceed to game, not in a room.");
     }
   }
 

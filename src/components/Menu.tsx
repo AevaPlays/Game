@@ -42,12 +42,21 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
       setPlayers(customEvent.detail);
     };
 
+    const handleProceedToGame = () => {
+      // When server broadcasts proceed_to_game, automatically close menu for all players
+      if (selectedCharacter && mode) {
+        onStart(selectedCharacter, mode, roomCode);
+      }
+    };
+
     window.addEventListener("lobbyStateUpdate", handleLobbyUpdate);
+    window.addEventListener("proceededToGame", handleProceedToGame);
 
     return () => {
       window.removeEventListener("lobbyStateUpdate", handleLobbyUpdate);
+      window.removeEventListener("proceededToGame", handleProceedToGame);
     };
-  }, []);
+  }, [selectedCharacter, mode, roomCode, onStart]);
 
   const characters: Character[] = [
     { name: "Wizard", img: "images/Wizard-Menu.png" },
@@ -59,6 +68,13 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
   ];
 
   const handleSelect = (name: CharacterType) => setSelectedCharacter(name);
+
+  const handleProceedToGame = () => {
+    // Only host can trigger this
+    if (mode === "host") {
+      clientSocketService.emitProceedToGame();
+    }
+  };
 
   const basePopupStyle: React.CSSProperties = {
     background: "#222",
@@ -296,34 +312,46 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
           </div>
           <h2>Game Lobby</h2>
           <p>
-            Waiting for the host to start the game.
-            <br />
-            Share the room code with your friends!
+            {mode === "host" ? (
+              <>
+                You are the host! Click "Proceed to Game" when ready.
+                <br />
+                Share the room code with your friends!
+              </>
+            ) : (
+              <>
+                Waiting for the host to start the game.
+                <br />
+                Room code: {mode === "join" ? roomCode : displayRoomCode}
+              </>
+            )}
           </p>
           <div style={{ margin: "20px 0", textAlign: "left" }}>
             <h4>Players in lobby:</h4>
             <ul style={{ listStyle: "none", padding: 0 }}>
               {players.map((player, index) => (
                 <li key={player.id} style={{ padding: "5px 0" }}>
-                  {index + 1}. {player.charactername}
+                  {index + 1}. {player.charactername} {index === 0 ? "(Host)" : ""}
                 </li>
               ))}
             </ul>
           </div>
-          <button
-            style={{
-              padding: "12px 24px",
-              border: "none",
-              background: "#4CAF50",
-              color: "white",
-              borderRadius: "6px",
-              fontSize: "16px",
-              cursor: "pointer",
-            }}
-            onClick={() => selectedCharacter && mode && onStart(selectedCharacter, mode, roomCode)}
-          >
-            Proceed to Game
-          </button>
+          {mode === "host" && (
+            <button
+              style={{
+                padding: "12px 24px",
+                border: "none",
+                background: "#4CAF50",
+                color: "white",
+                borderRadius: "6px",
+                fontSize: "16px",
+                cursor: "pointer",
+              }}
+              onClick={handleProceedToGame}
+            >
+              Proceed to Game
+            </button>
+          )}
         </div>
       )}
     </div>

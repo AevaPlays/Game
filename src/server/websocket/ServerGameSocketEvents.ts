@@ -123,6 +123,17 @@ export function registerServerGameSocketEvents(io: Server): void {
       }
     );
 
+    socket.on("proceed_to_game", (data: { roomCode: string }) => {
+      const { roomCode } = data;
+      const room = rooms.get(roomCode);
+      if (!room) return;
+
+      console.log(`[Server] Proceeding to game in room ${roomCode}`);
+
+      // Broadcast proceed_to_game to all players in the room
+      io.to(roomCode).emit("proceeded_to_game");
+    });
+
     socket.on("game_start", (data: { roomCode: string }) => {
       const { roomCode } = data;
       const room = rooms.get(roomCode);
