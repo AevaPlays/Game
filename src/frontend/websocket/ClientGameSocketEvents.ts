@@ -150,6 +150,10 @@ export class ClientGameSocketEvents {
     this.onGameWinCallback = callback;
   }
 
+  public getRoomInfo(roomCode: string): void {
+    this.socket.emit("get_room_info", { roomCode });
+  }
+
   public joinGame(data: {
     mode: "host" | "join";
     roomCode?: string;

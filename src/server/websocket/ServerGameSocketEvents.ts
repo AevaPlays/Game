@@ -98,6 +98,17 @@ export function registerServerGameSocketEvents(io: Server): void {
           return socket.emit("join_error", { message: "Room is full." });
         }
 
+        // Check if character is already taken
+        const existingPlayers = room.playerLogicService.getPlayers();
+        const isCharacterTaken = existingPlayers.some(
+          (player) => player.charactername === characterType
+        );
+        if (isCharacterTaken) {
+          return socket.emit("join_error", {
+            message: "Character already taken. Please select a different character.",
+          });
+        }
+
         socket.join(roomCode);
         // Store room and player info on the socket for easy access
         socket.data.roomCode = roomCode;
@@ -132,6 +143,25 @@ export function registerServerGameSocketEvents(io: Server): void {
 
       // Broadcast proceed_to_game to all players in the room
       io.to(roomCode).emit("proceeded_to_game");
+    });
+
+    socket.on("get_room_info", (data: { roomCode: string }) => {
+      const { roomCode } = data;
+      const room = rooms.get(roomCode);
+
+      if (!room) {
+        return socket.emit("room_info_error", { message: "Room not found." });
+      }
+
+      const players = room.playerLogicService.getPlayers();
+      const takenCharacters = players.map((player) => player.charactername);
+
+      socket.emit("room_info", {
+        roomCode,
+        takenCharacters,
+        playerCount: players.length,
+        maxPlayers: 4,
+      });
     });
 
     socket.on("game_start", (data: { roomCode: string }) => {

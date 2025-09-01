@@ -19,6 +19,8 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
   const [roomCode, setRoomCode] = useState<string>("");
   const [displayRoomCode, setDisplayRoomCode] = useState<string>("Generating...");
   const [players, setPlayers] = useState<Player[]>([]);
+  const [takenCharacters, setTakenCharacters] = useState<CharacterType[]>([]);
+  const [joinError, setJoinError] = useState<string>("");
 
   useEffect(() => {
     const handleRoomCreated = (data: { roomCode: string }) => {
@@ -26,13 +28,36 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
       setRoomCode(data.roomCode); // Also set the join room code
     };
 
+    const handleRoomInfo = (data: { roomCode: string; takenCharacters: CharacterType[] }) => {
+      setTakenCharacters(data.takenCharacters);
+      setStep("select");
+    };
+
+    const handleRoomInfoError = (data: { message: string }) => {
+      setJoinError(data.message);
+    };
+
+    const handleJoinError = (data: { message: string }) => {
+      setJoinError(data.message);
+      // If it's a character taken error, stay on select screen to allow retry
+      if (data.message.includes("Character already taken")) {
+        setSelectedCharacter(null); // Reset selection
+      }
+    };
+
     clientSocketService.onConnect(() => {
       console.log("Socket connected for menu.");
     });
     clientSocketService.on("room_created", handleRoomCreated);
+    clientSocketService.on("room_info", handleRoomInfo);
+    clientSocketService.on("room_info_error", handleRoomInfoError);
+    clientSocketService.on("join_error", handleJoinError);
 
     return () => {
       clientSocketService.off("room_created", handleRoomCreated);
+      clientSocketService.off("room_info", handleRoomInfo);
+      clientSocketService.off("room_info_error", handleRoomInfoError);
+      clientSocketService.off("join_error", handleJoinError);
     };
   }, []);
 
@@ -122,6 +147,8 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
               }}
               onClick={() => {
                 setMode("host");
+                setTakenCharacters([]); // Hosts start with no taken characters
+                setJoinError(""); // Clear any errors
                 setStep("select");
               }}
             >
@@ -169,6 +196,21 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
               textAlign: "center",
             }}
           />
+          {joinError && (
+            <div
+              style={{
+                marginTop: "15px",
+                padding: "10px",
+                background: "#660000",
+                border: "1px solid #cc0000",
+                borderRadius: "6px",
+                color: "white",
+                fontSize: "14px",
+              }}
+            >
+              {joinError}
+            </div>
+          )}
           <div style={{ display: "flex", gap: "20px", marginTop: "30px" }}>
             <button
               style={{
@@ -182,6 +224,7 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
               }}
               onClick={() => {
                 setRoomCode("");
+                setJoinError("");
                 setStep("mode");
               }}
             >
@@ -197,7 +240,12 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
                 fontSize: "16px",
                 cursor: roomCode.trim() ? "pointer" : "not-allowed",
               }}
-              onClick={() => roomCode.trim() && setStep("select")}
+              onClick={() => {
+                if (roomCode.trim()) {
+                  setJoinError(""); // Clear any previous errors
+                  clientSocketService.getRoomInfo(roomCode);
+                }
+              }}
               disabled={!roomCode.trim()}
             >
               Continue
@@ -220,6 +268,22 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
           ></div>
           <h2>Choose Your Character</h2>
           <p>Select who you want to play as:</p>
+          {joinError && (
+            <div
+              style={{
+                marginTop: "15px",
+                padding: "10px",
+                background: "#660000",
+                border: "1px solid #cc0000",
+                borderRadius: "6px",
+                color: "white",
+                fontSize: "14px",
+                textAlign: "center",
+              }}
+            >
+              {joinError}
+            </div>
+          )}
           <div
             style={{
               display: "grid",
@@ -228,36 +292,45 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
               marginTop: "30px",
             }}
           >
-            {characters.map((char) => (
-              <div key={char.name} style={{ textAlign: "center" }}>
-                <button
-                  onClick={() => handleSelect(char.name)}
-                  style={{
-                    padding: "12px 32px",
-                    background: selectedCharacter === char.name ? "#00aa00" : "#555",
-                    color: "white",
-                    border: "none",
-                    borderRadius: "6px",
-                    fontSize: "16px",
-                    cursor: "pointer",
-                    width: "100%",
-                  }}
-                >
-                  {char.name}
-                </button>
-                <img
-                  src={char.img}
-                  alt={char.name}
-                  style={{
-                    marginTop: "10px",
-                    width: "80px",
-                    height: "80px",
-                    objectFit: "contain",
-                    imageRendering: "pixelated",
-                  }}
-                />
-              </div>
-            ))}
+            {characters.map((char) => {
+              const isCharacterTaken = takenCharacters.includes(char.name);
+              const isSelected = selectedCharacter === char.name;
+
+              return (
+                <div key={char.name} style={{ textAlign: "center" }}>
+                  <button
+                    onClick={() => !isCharacterTaken && handleSelect(char.name)}
+                    disabled={isCharacterTaken}
+                    style={{
+                      padding: "12px 32px",
+                      background: isCharacterTaken ? "#333" : isSelected ? "#00aa00" : "#555",
+                      color: isCharacterTaken ? "#666" : "white",
+                      border: "none",
+                      borderRadius: "6px",
+                      fontSize: "16px",
+                      cursor: isCharacterTaken ? "not-allowed" : "pointer",
+                      width: "100%",
+                      opacity: isCharacterTaken ? 0.5 : 1,
+                    }}
+                  >
+                    {char.name} {isCharacterTaken ? "(Taken)" : ""}
+                  </button>
+                  <img
+                    src={char.img}
+                    alt={char.name}
+                    style={{
+                      marginTop: "10px",
+                      width: "80px",
+                      height: "80px",
+                      objectFit: "contain",
+                      imageRendering: "pixelated",
+                      opacity: isCharacterTaken ? 0.5 : 1,
+                      filter: isCharacterTaken ? "grayscale(100%)" : "none",
+                    }}
+                  />
+                </div>
+              );
+            })}
           </div>
           <button
             style={{
@@ -272,6 +345,7 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
             }}
             onClick={() => {
               if (selectedCharacter && mode) {
+                setJoinError(""); // Clear any previous errors
                 clientSocketService.joinGame({
                   mode,
                   characterType: selectedCharacter,
