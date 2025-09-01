@@ -15,6 +15,7 @@ import { TileRenderingService } from "@/frontend/services/TileRenderingService";
 import { LeaderboardRenderingService } from "@/frontend/services/LeaderboardRenderingService";
 import WinMenu from "./WinMenu";
 import RestartButton from "./RestartButton";
+import { GameStats } from "./GameStats";
 
 export const GameTestComponent: React.FC = () => {
   const [elapsedTime, setElapsedTime] = useState(0);
@@ -262,8 +263,6 @@ export const GameTestComponent: React.FC = () => {
   const currentPlayerId = playerRenderingServiceRef.current?.getCurrentPlayerId();
   const canControlPause = !isPaused || (isPaused && pausedBy === currentPlayerId);
 
-  const performanceStatus = StatsService.getPerformanceStatus(stats.fps);
-
   // Time formatting
   const formatTime = (milliseconds: number) => {
     const totalSeconds = Math.floor(milliseconds / 1000);
@@ -447,44 +446,13 @@ export const GameTestComponent: React.FC = () => {
             </button>
           </div>
           {/* Stats */}
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
-              gap: "15px",
-              padding: "15px",
-              backgroundColor: "#333",
-              borderRadius: "8px",
-              minWidth: "400px",
-              textAlign: "center",
-              fontFamily: "monospace",
-              position: "relative",
-              zIndex: 2,
-            }}
-          >
-            <div>
-              <div style={{ fontSize: "12px", opacity: 0.7 }}>FPS</div>
-              <div style={{ fontSize: "24px", fontWeight: "bold", color: performanceStatus.color }}>
-                {stats.fps}
-              </div>
-              <div style={{ fontSize: "10px", color: performanceStatus.color }}>
-                {performanceStatus.status}
-              </div>
-            </div>
-            {/* Timer display */}
-            <div>
-              <div style={{ fontSize: "12px", opacity: 0.7 }}>Time</div>
-              <div style={{ fontSize: "24px", fontWeight: "bold" }}>{formatTime(elapsedTime)}</div>
-              <div style={{ fontSize: "10px", opacity: 0.7 }}>
-                {isPaused ? "Paused" : "Running"}
-              </div>
-            </div>
-            <div>
-              <div style={{ fontSize: "12px", opacity: 0.7 }}>Character</div>
-              <div style={{ fontSize: "18px", fontWeight: "bold" }}>{selectedCharacter}</div>
-              <div style={{ fontSize: "10px", opacity: 0.7 }}>{selectedCharacter?.charAt(0)}</div>
-            </div>
-          </div>
+          <GameStats
+            stats={stats}
+            elapsedTime={elapsedTime}
+            isPaused={isPaused}
+            selectedCharacter={selectedCharacter}
+            formatTime={formatTime}
+          />
           {/* Game canvas */}
           <div
             ref={containerRef}
