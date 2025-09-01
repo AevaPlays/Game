@@ -243,6 +243,50 @@ export function registerServerGameSocketEvents(io: Server): void {
       }
     });
 
+    // Handler for game_restart event (only host can restart)
+    socket.on("game_restart", () => {
+      const roomCode = socket.data.roomCode;
+      const room = rooms.get(roomCode);
+      const playerId = socket.data.playerId;
+
+      if (!room || !playerId) return;
+
+      console.log(`[Server] Game restart requested by player ${playerId} in room ${roomCode}`);
+
+      // Clear all timers
+      if (room.gameStateInterval) {
+        clearInterval(room.gameStateInterval);
+        room.gameStateInterval = null;
+      }
+      if (room.resourceSpawnInterval) {
+        clearInterval(room.resourceSpawnInterval);
+        room.resourceSpawnInterval = null;
+      }
+      if (room.gameEndTimer) {
+        clearTimeout(room.gameEndTimer);
+        room.gameEndTimer = null;
+      }
+
+      // Reset all services
+      room.playerLogicService.resetForRestart();
+      room.resourceLogicService.cleanup();
+      room.resourceManager.reset();
+
+      // Reset room state
+      room.gameStarted = false;
+      room.resourceSpawnLoopStarted = false;
+      room.isWin = false;
+
+      // Broadcast restart event to all clients
+      io.to(roomCode).emit("game_restarted", {
+        gameState: room.playerLogicService.getGameState(),
+        actor: playerId,
+        ts: Date.now(),
+      });
+
+      console.log(`[Server] Game successfully restarted in room ${roomCode}`);
+    });
+
     socket.on("player_input", (data) => {
       const roomCode = socket.data.roomCode;
       const room = rooms.get(roomCode);

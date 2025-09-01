@@ -203,6 +203,15 @@ export class ClientGameSocketEvents {
     }
   }
 
+  // Emit game restart event
+  public emitGameRestart(): void {
+    if (this.roomCode) {
+      this.socket.emit("game_restart", { roomCode: this.roomCode });
+    } else {
+      console.error("Cannot restart game, not in a room.");
+    }
+  }
+
   /**
    * Emit proceed_to_game event to server
    */
@@ -310,6 +319,12 @@ export class ClientGameSocketEvents {
       if (this.onGameWinCallback) {
         this.onGameWinCallback(data);
       }
+    });
+
+    this.socket.on("game_restarted", (data) => {
+      console.log(`Game restarted by host.`);
+      // Dispatch custom event to trigger restart behavior in components
+      window.dispatchEvent(new CustomEvent("gameRestarted", { detail: data }));
     });
   }
 

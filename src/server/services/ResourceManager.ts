@@ -67,4 +67,8 @@ export class ResourceManager {
   updateConfig(config: Partial<ResourceManagerConfig>): void {
     this.config = { ...this.config, ...config };
   }
+
+  reset(): void {
+    this.lastResourceSpawn = 0;
+  }
 }

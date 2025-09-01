@@ -236,7 +236,7 @@ export class PlayerLogicService extends EventEmitter {
           .map((item) => `${item.config.symbol} ${item.config.name}: ${item.count}`)
           .join(", ");
 
-          //TODO: check if there is a better place for this emit
+        //TODO: check if there is a better place for this emit
         console.log(
           `Player ${playerId} collected ${resource.resourceType} for ${resource.value} points!`
         );
@@ -363,6 +363,39 @@ export class PlayerLogicService extends EventEmitter {
     });
 
     this.players.clear();
+  }
+
+  /**
+   * Reset game state for restart (keep players but reset their game state)
+   */
+  public resetForRestart(): void {
+    this.players.forEach((player) => {
+      // Reset player game state
+      player.score = 0;
+      player.inventory = []; // Reset inventory to empty array
+
+      // Free current position and find new spawn position
+      this.gridService.freeCell(player.gridPosition.x, player.gridPosition.y);
+      const spawnPosition = this.gridService.findFreeCell();
+
+      // Update player position
+      player.gridPosition = spawnPosition;
+      player.position = {
+        x: spawnPosition.x * 32, // gridSize is 32
+        y: spawnPosition.y * 32,
+      };
+
+      // Occupy new position
+      this.gridService.occupyCell(spawnPosition.x, spawnPosition.y, player.id);
+    });
+
+    // Reset game state flags
+    this.isGamePaused = false;
+    this.pausingPlayerId = null;
+
+    console.log(
+      `[PlayerLogicService] Game state reset for restart. ${this.players.size} players repositioned.`
+    );
   }
 
   /**

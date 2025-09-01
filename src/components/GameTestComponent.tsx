@@ -14,6 +14,7 @@ import Leaderboard from "./Leaderboard";
 import { TileRenderingService } from "@/frontend/services/TileRenderingService";
 import { LeaderboardRenderingService } from "@/frontend/services/LeaderboardRenderingService";
 import WinMenu from "./WinMenu";
+import RestartButton from "./RestartButton";
 
 export const GameTestComponent: React.FC = () => {
   const [elapsedTime, setElapsedTime] = useState(0);
@@ -160,13 +161,12 @@ export const GameTestComponent: React.FC = () => {
     });
     statsServiceRef.current.startMeasuring();
 
-
     gameLoopServiceRef.current = new GameLoopService(() => {
       // This callback can be used for game logic updates if needed
       // The actual rendering is handled by GameLoopService itself
     });
 
-    // Register only the rendering services that need rAF 
+    // Register only the rendering services that need rAF
     gameLoopServiceRef.current.registerRenderingServices(
       playerRenderingServiceRef.current,
       resourceRenderingServiceRef.current
@@ -298,6 +298,39 @@ export const GameTestComponent: React.FC = () => {
     };
   }, []);
 
+  // Listen for game restart event
+  useEffect(() => {
+    const handleGameRestarted = () => {
+      console.log("Game restarted by host.");
+      // Reset only the game state, not the UI state - stay in game world
+      setElapsedTime(0);
+      startTimeRef.current = null;
+      accumulatedTimeRef.current = 0;
+      if (animationFrameRef.current !== null) {
+        cancelAnimationFrame(animationFrameRef.current);
+        animationFrameRef.current = null;
+      }
+      setIsRunning(false);
+      setIsPaused(false);
+      setPausedBy(null);
+      setIsWin(false);
+      setWinnerId(null);
+      setWinnerScore(null);
+
+      // Clear frontend UI displays
+      inventoryRenderingServiceRef.current?.renderInitialInventory();
+      leaderboardRenderingServiceRef.current?.renderInitialLeaderboard();
+      resourceRenderingServiceRef.current?.cleanup?.();
+      playerRenderingServiceRef.current?.cleanup();
+    };
+
+    window.addEventListener("gameRestarted", handleGameRestarted);
+
+    return () => {
+      window.removeEventListener("gameRestarted", handleGameRestarted);
+    };
+  }, []);
+
   // Render menu, game UI, or win screen based on state
   if (isMenuOpen) {
     return <MenuContainer onStart={handleMenuStart} initialStep={menuStep} />;
@@ -397,6 +430,7 @@ export const GameTestComponent: React.FC = () => {
             >
               {isPaused ? "⏯️ Resume" : "⏸️ Pause"}
             </button>
+            <RestartButton mode={mode} isWin={isWin} selectedCharacter={selectedCharacter} />
             <button
               onClick={handleStop}
               disabled={!isRunning}
