@@ -1,5 +1,3 @@
-import { GameStats } from "../../classes/GameEngine";
-
 export interface FpsData {
   fps: number;
   lastUpdate: number;
@@ -10,7 +8,7 @@ export class StatsService {
   /**
    * Format FPS value for display
    */
-  static formatFPS(stats: GameStats | FpsData): string {
+  static formatFPS(stats: FpsData): string {
     return `${Math.round(stats.fps)}`;
   }
 
