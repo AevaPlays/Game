@@ -308,6 +308,31 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
               }}
             >
               {joinError}
+              {joinError.includes("Game has already started") && (
+                <div style={{ marginTop: "10px" }}>
+                  <button
+                    style={{
+                      padding: "8px 16px",
+                      background: "#0077cc",
+                      color: "white",
+                      border: "none",
+                      borderRadius: "4px",
+                      fontSize: "14px",
+                      cursor: "pointer",
+                    }}
+                    onClick={() => {
+                      setJoinError("");
+                      setSelectedCharacter(null);
+                      setRoomCode("");
+                      setTakenCharacters([]);
+                      setMode(null);
+                      setStep("mode");
+                    }}
+                  >
+                    Back to Main Menu
+                  </button>
+                </div>
+              )}
             </div>
           )}
           <div

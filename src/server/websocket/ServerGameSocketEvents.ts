@@ -56,11 +56,12 @@ export function registerServerGameSocketEvents(io: Server): void {
             leaderboardLogicService,
             gameStateInterval: null,
             resourceSpawnInterval: null,
-            gameEndTimer: null, // Initialize the timer to null
+            gameEndTimer: null,
             gameStarted: false,
             resourceSpawnLoopStarted: false,
             socketPlayerMap: new Map(),
             isWin: false,
+            proceededFromLobby: false,
           });
           console.log(`[Server] New room created: ${roomCode}`);
           socket.emit("room_created", { roomCode });
@@ -98,6 +99,13 @@ export function registerServerGameSocketEvents(io: Server): void {
         const room = rooms.get(roomCode)!;
         if (room.playerLogicService.getPlayerCount() >= 4) {
           return socket.emit("join_error", { message: "Room is full." });
+        }
+
+        // Check if the game has already proceeded from lobby
+        if (room.proceededFromLobby) {
+          return socket.emit("join_error", {
+            message: "Cannot join: Game has already started.",
+          });
         }
 
         // Check if character is already taken
@@ -142,6 +150,9 @@ export function registerServerGameSocketEvents(io: Server): void {
       if (!room) return;
 
       console.log(`[Server] Proceeding to game in room ${roomCode}`);
+
+      // Mark that the game has proceeded from lobby
+      room.proceededFromLobby = true;
 
       // Broadcast proceed_to_game to all players in the room
       io.to(roomCode).emit("proceeded_to_game");
