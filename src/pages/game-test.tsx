@@ -1,6 +1,6 @@
 import React from "react";
-import { GameTestComponent } from "../components/GameTestComponent";
+import { MainGameComponent } from "../components/MainGameComponent";
 
 export default function GameTest() {
-  return <GameTestComponent/>;
+  return <MainGameComponent />;
 }

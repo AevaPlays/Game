@@ -1,8 +1,8 @@
 import { JSX } from "react";
-import { GameTestComponent } from "@/components/GameTestComponent";
+import { MainGameComponent } from "@/components/MainGameComponent";
 
 const HomePage = (): JSX.Element => {
-  return <GameTestComponent />;
+  return <MainGameComponent />;
 };
 
 export default HomePage;

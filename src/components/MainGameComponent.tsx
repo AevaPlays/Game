@@ -17,7 +17,7 @@ import WinMenu from "./WinMenu";
 import RestartButton from "./RestartButton";
 import { GameStats } from "./GameStats";
 
-export const GameTestComponent: React.FC = () => {
+export const MainGameComponent: React.FC = () => {
   const [elapsedTime, setElapsedTime] = useState(0);
   const tileRenderingServiceRef = useRef<TileRenderingService | null>(null);
   const [selectedCharacter, setSelectedCharacter] = useState<CharacterType | null>(null);
