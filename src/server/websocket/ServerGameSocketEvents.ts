@@ -1,3 +1,5 @@
+// src/server/websocket/ServerGameSocketEvents.ts
+
 import { Server, Socket } from "socket.io";
 import { PlayerLogicService } from "../services/PlayerLogicService";
 import { GridService } from "../services/GridService";
@@ -216,8 +218,13 @@ export function registerServerGameSocketEvents(io: Server): void {
       const roomCode = socket.data.roomCode;
       const room = rooms.get(roomCode);
       const playerId = socket.data.playerId;
-      // Add checks for roomCode and playerId
       if (room && playerId && !room.isWin && room.playerLogicService.pauseGame(playerId)) {
+        const actorPlayer = room.playerLogicService.getPlayers().find(p => p.id === playerId);
+        if (actorPlayer) {
+          io.to(roomCode).emit("gameNotification", {
+            message: `${actorPlayer.charactername} has paused the game.`,
+          });
+        }
         io.to(roomCode).emit("game_paused", {
           gameState: room.playerLogicService.getGameState(),
           actor: playerId,
@@ -231,8 +238,13 @@ export function registerServerGameSocketEvents(io: Server): void {
       const roomCode = socket.data.roomCode;
       const room = rooms.get(roomCode);
       const playerId = socket.data.playerId;
-      // Add checks for roomCode and playerId
       if (room && playerId && !room.isWin && room.playerLogicService.resumeGame(playerId)) {
+        const actorPlayer = room.playerLogicService.getPlayers().find(p => p.id === playerId);
+        if (actorPlayer) {
+          io.to(roomCode).emit("gameNotification", {
+            message: `${actorPlayer.charactername} has resumed the game.`,
+          });
+        }
         io.to(roomCode).emit("game_resumed", {
           gameState: room.playerLogicService.getGameState(),
           actor: playerId,
@@ -243,39 +255,35 @@ export function registerServerGameSocketEvents(io: Server): void {
       }
     });
 
-    // Handler for game_restart event (only host can restart)
+    // Handler for game_restart event
     socket.on("game_restart", () => {
       const roomCode = socket.data.roomCode;
       const room = rooms.get(roomCode);
       const playerId = socket.data.playerId;
-
       if (!room || !playerId) return;
 
       console.log(`[Server] Game restart requested by player ${playerId} in room ${roomCode}`);
 
       // Clear all timers
-      if (room.gameStateInterval) {
-        clearInterval(room.gameStateInterval);
-        room.gameStateInterval = null;
-      }
-      if (room.resourceSpawnInterval) {
-        clearInterval(room.resourceSpawnInterval);
-        room.resourceSpawnInterval = null;
-      }
-      if (room.gameEndTimer) {
-        clearTimeout(room.gameEndTimer);
-        room.gameEndTimer = null;
-      }
+      if (room.gameStateInterval) clearInterval(room.gameStateInterval);
+      if (room.resourceSpawnInterval) clearInterval(room.resourceSpawnInterval);
+      if (room.gameEndTimer) clearTimeout(room.gameEndTimer);
 
       // Reset all services
       room.playerLogicService.resetForRestart();
       room.resourceLogicService.cleanup();
       room.resourceManager.reset();
 
-      // Reset room state
       room.gameStarted = false;
       room.resourceSpawnLoopStarted = false;
       room.isWin = false;
+
+      const actorPlayer = room.playerLogicService.getPlayers().find(p => p.id === playerId);
+      if (actorPlayer) {
+        io.to(roomCode).emit("gameNotification", {
+          message: `${actorPlayer.charactername} has restarted the game.`,
+        });
+      }
 
       // Broadcast restart event to all clients
       io.to(roomCode).emit("game_restarted", {
