@@ -384,9 +384,17 @@ export function registerServerGameSocketEvents(io: Server): void {
 
       const playerId = room.socketPlayerMap.get(socket.id);
       if (playerId !== undefined) {
+        const quittingPlayer = room.playerLogicService.getPlayers().find((p) => p.id === playerId);
+
         room.playerLogicService.removePlayer(playerId);
         room.socketPlayerMap.delete(socket.id);
         io.to(roomCode).emit("player_left", { playerId });
+
+        if (quittingPlayer) {
+          io.to(roomCode).emit("gameNotification", {
+            message: `${quittingPlayer.charactername} has left the room.`,
+          });
+        }
       }
 
       // If room is empty, clean it up
