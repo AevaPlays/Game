@@ -183,6 +183,16 @@ export function registerServerGameSocketEvents(io: Server): void {
         playerLogicService.checkTimeUpWinner();
       }, GAME_DURATION);
 
+      // Send game notification about who started the game
+      const actorPlayer = room.playerLogicService
+        .getPlayers()
+        .find((p) => p.id === socket.data.playerId);
+      if (actorPlayer) {
+        io.to(roomCode).emit("gameNotification", {
+          message: `${actorPlayer.charactername} has started the game.`,
+        });
+      }
+
       io.to(roomCode).emit("game_started", {
         gameState: playerLogicService.getGameState(),
         ts: Date.now(),
@@ -219,7 +229,7 @@ export function registerServerGameSocketEvents(io: Server): void {
       const room = rooms.get(roomCode);
       const playerId = socket.data.playerId;
       if (room && playerId && !room.isWin && room.playerLogicService.pauseGame(playerId)) {
-        const actorPlayer = room.playerLogicService.getPlayers().find(p => p.id === playerId);
+        const actorPlayer = room.playerLogicService.getPlayers().find((p) => p.id === playerId);
         if (actorPlayer) {
           io.to(roomCode).emit("gameNotification", {
             message: `${actorPlayer.charactername} has paused the game.`,
@@ -239,7 +249,7 @@ export function registerServerGameSocketEvents(io: Server): void {
       const room = rooms.get(roomCode);
       const playerId = socket.data.playerId;
       if (room && playerId && !room.isWin && room.playerLogicService.resumeGame(playerId)) {
-        const actorPlayer = room.playerLogicService.getPlayers().find(p => p.id === playerId);
+        const actorPlayer = room.playerLogicService.getPlayers().find((p) => p.id === playerId);
         if (actorPlayer) {
           io.to(roomCode).emit("gameNotification", {
             message: `${actorPlayer.charactername} has resumed the game.`,
@@ -278,7 +288,7 @@ export function registerServerGameSocketEvents(io: Server): void {
       room.resourceSpawnLoopStarted = false;
       room.isWin = false;
 
-      const actorPlayer = room.playerLogicService.getPlayers().find(p => p.id === playerId);
+      const actorPlayer = room.playerLogicService.getPlayers().find((p) => p.id === playerId);
       if (actorPlayer) {
         io.to(roomCode).emit("gameNotification", {
           message: `${actorPlayer.charactername} has restarted the game.`,
