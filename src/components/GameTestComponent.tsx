@@ -235,12 +235,10 @@ export const GameTestComponent: React.FC = () => {
     }
   };
 
-  const handleStop = () => {
+  const handleQuit = () => {
     if (isRunning && selectedCharacter) {
-      clientSocketService.emitGameStopped();
-      setTimeout(() => {
-        resetGameState();
-      }, 100); // 100ms delay to allow socket event to transmit
+      clientSocketService.emitGameQuit();
+      // Don't call resetGameState immediately - let server broadcast handle it
     }
   };
 
@@ -296,6 +294,29 @@ export const GameTestComponent: React.FC = () => {
       clientSocketService.off("game_win", onGameWin);
     };
   }, []);
+
+  // Listen for the game_quitted event
+  useEffect(() => {
+    const onGameQuitted = (data: { actor: number }) => {
+      console.log("GAME QUITTED EVENT", data);
+      const currentPlayerId = playerRenderingServiceRef.current?.getCurrentPlayerId();
+
+      // Only reset game state if the current player is the one who quit
+      if (currentPlayerId === data.actor) {
+        console.log("Current player quit - resetting to menu");
+        resetGameState();
+      } else {
+        console.log("Another player quit - game continues");
+        // Game continues for other players, player removal is handled by player_left event
+      }
+    };
+
+    clientSocketService.on("game_quitted", onGameQuitted);
+
+    return () => {
+      clientSocketService.off("game_quitted", onGameQuitted);
+    };
+  }, [resetGameState]);
 
   // Listen for game restart event
   useEffect(() => {
@@ -430,7 +451,7 @@ export const GameTestComponent: React.FC = () => {
             </button>
             <RestartButton mode={mode} isWin={isWin} selectedCharacter={selectedCharacter} />
             <button
-              onClick={handleStop}
+              onClick={handleQuit}
               disabled={!isRunning}
               style={{
                 padding: "10px 20px",

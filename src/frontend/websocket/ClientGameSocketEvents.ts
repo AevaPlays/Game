@@ -20,6 +20,12 @@ type GameResumedEventData = {
   actor: number;
 };
 
+type GameQuittedEventData = {
+  gameState: { players: Player[] };
+  actor: number;
+  quittingPlayer: Player;
+};
+
 type GameRestartedEventData = {
   gameState: { players: Player[] };
   actor: number;
@@ -181,13 +187,13 @@ export class ClientGameSocketEvents {
   }
 
   /**
-   * Emit game_stopped event to server
+   * Emit game_quit event to server
    */
-  public emitGameStopped(): void {
+  public emitGameQuit(): void {
     if (this.roomCode) {
-      this.socket.emit("game_stopped", { roomCode: this.roomCode });
+      this.socket.emit("game_quit", { roomCode: this.roomCode });
     } else {
-      console.error("Cannot stop game, not in a room.");
+      console.error("Cannot quit game, not in a room.");
     }
   }
   // Emit game pause event
@@ -292,6 +298,10 @@ export class ClientGameSocketEvents {
       console.log(`Game resumed by ${player?.charactername}`);
       if (this.setPaused) this.setPaused(false);
       if (this.setActor) this.setActor(null);
+    });
+
+    this.socket.on("game_quitted", (data: GameQuittedEventData) => {
+      console.log(`Game quit by ${data.quittingPlayer?.charactername}`);
     });
 
     this.socket.on("resources_updated", (data) => {

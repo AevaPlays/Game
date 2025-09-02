@@ -393,38 +393,71 @@ export function registerServerGameSocketEvents(io: Server): void {
       }
     });
 
-    // Handle game_stopped event from client
-    socket.on("game_stopped", () => {
+    // Handle game_quit event from client
+    socket.on("game_quit", () => {
       const roomCode = socket.data.roomCode;
       const room = rooms.get(roomCode);
       if (!room) return;
 
-      // Stop the game loop if running
-      if (room.gameStateInterval) {
-        clearInterval(room.gameStateInterval);
-        room.gameStateInterval = null;
+      const playerId = socket.data.playerId;
+      const quittingPlayer = room.playerLogicService.getPlayers().find((p) => p.id === playerId);
+
+      // Remove the quitting player from the game state
+      if (playerId !== undefined) {
+        room.playerLogicService.removePlayer(playerId);
+        room.socketPlayerMap.delete(socket.id);
+
+        // Emit player_left event so frontend removes the player
+        io.to(roomCode).emit("player_left", { playerId });
       }
-      room.gameStarted = false;
-      // Clear resource spawn interval
-      if (room.resourceSpawnInterval) {
-        clearInterval(room.resourceSpawnInterval);
-        room.resourceSpawnInterval = null;
-        room.resourceSpawnLoopStarted = false;
+
+      // Send notification about who quit the game
+      if (quittingPlayer) {
+        io.to(roomCode).emit("gameNotification", {
+          message: `${quittingPlayer.charactername} has left the game.`,
+        });
       }
-      // Clear the game end timer
-      if (room.gameEndTimer) {
-        clearTimeout(room.gameEndTimer);
-        room.gameEndTimer = null;
+
+      // Broadcast game_quitted event with updated game state (without the quitting player)
+      io.to(roomCode).emit("game_quitted", {
+        gameState: room.playerLogicService.getGameState(),
+        actor: playerId,
+        quittingPlayer: quittingPlayer, // Include the quitting player info
+        ts: Date.now(),
+      });
+
+      // Only stop the game completely if no players remain
+      if (room.playerLogicService.getPlayerCount() === 0) {
+        // Stop the game loop if running
+        if (room.gameStateInterval) {
+          clearInterval(room.gameStateInterval);
+          room.gameStateInterval = null;
+        }
+        room.gameStarted = false;
+        // Clear resource spawn interval
+        if (room.resourceSpawnInterval) {
+          clearInterval(room.resourceSpawnInterval);
+          room.resourceSpawnInterval = null;
+          room.resourceSpawnLoopStarted = false;
+        }
+        // Clear the game end timer
+        if (room.gameEndTimer) {
+          clearTimeout(room.gameEndTimer);
+          room.gameEndTimer = null;
+        }
+        // Clear server-side state (players/resources)
+        if (room.playerLogicService && typeof room.playerLogicService.clear === "function") {
+          room.playerLogicService.clear();
+        }
+        if (room.resourceLogicService && typeof room.resourceLogicService.cleanup === "function") {
+          room.resourceLogicService.cleanup();
+        }
+        console.log(`Game ended in room ${roomCode} - no players remaining.`);
+      } else {
+        console.log(
+          `Player ${playerId} (${quittingPlayer?.charactername}) left room ${roomCode}. Game continues with ${room.playerLogicService.getPlayerCount()} players.`
+        );
       }
-      // Clear server-side state (players/resources)
-      if (room.playerLogicService && typeof room.playerLogicService.clear === "function") {
-        room.playerLogicService.clear();
-      }
-      if (room.resourceLogicService && typeof room.resourceLogicService.cleanup === "function") {
-        room.resourceLogicService.cleanup();
-      }
-      io.to(roomCode).emit("game_stopped_ack", { by: socket.id, ts: Date.now() });
-      console.log(`Game loop stopped and all services cleared for room ${roomCode}.`);
     });
   });
 }
