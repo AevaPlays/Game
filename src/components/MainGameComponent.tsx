@@ -404,7 +404,12 @@ export const MainGameComponent: React.FC = () => {
             zIndex: 1,
           }}
         >
-          <h1>🎮 Game Engine Test</h1>
+          <h1 aria-label="Bramble and Bounty" style={{ color: "#228B22" }}>
+            <span aria-hidden="true" style={{ marginRight: 8 }}>
+              🌲🧺
+            </span>
+            Bramble and Bounty
+          </h1>
           <div
             style={{
               padding: "5px 10px",

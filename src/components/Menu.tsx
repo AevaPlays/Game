@@ -154,7 +154,12 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
     >
       {step === "mode" && (
         <div style={basePopupStyle}>
-          <h1>GAME NAME HERE</h1>
+          <h1 aria-label="Bramble and Bounty" style={{ color: "#228B22" }}>
+            <span aria-hidden="true" style={{ marginRight: 8 }}>
+              🌲🧺
+            </span>
+            Bramble and Bounty
+          </h1>
           <div style={{ display: "flex", flexDirection: "column", gap: "20px", marginTop: "40px" }}>
             <button
               style={{
