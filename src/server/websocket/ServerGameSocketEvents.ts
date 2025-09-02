@@ -279,6 +279,11 @@ export function registerServerGameSocketEvents(io: Server): void {
       if (room.resourceSpawnInterval) clearInterval(room.resourceSpawnInterval);
       if (room.gameEndTimer) clearTimeout(room.gameEndTimer);
 
+      // Reset timers to null
+      room.gameStateInterval = null;
+      room.resourceSpawnInterval = null;
+      room.gameEndTimer = null;
+
       // Reset all services
       room.playerLogicService.resetForRestart();
       room.resourceLogicService.cleanup();
