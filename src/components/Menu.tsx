@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from "react";
 import { clientSocketService } from "../frontend/websocket/ClientGameSocketEvents";
 import { CharacterType, Player } from "../shared/types/PlayerTypes";
+import { Howl } from "howler";
+import MainMenuSound from "../public/audio/MainMenu.mp3";
 
 interface MenuContainerProps {
   onStart: (character: CharacterType, mode: "host" | "join", roomCode?: string) => void;
@@ -22,6 +24,35 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
   const [takenCharacters, setTakenCharacters] = useState<CharacterType[]>([]);
   const [joinError, setJoinError] = useState<string>("");
   const attemptedCharacterRef = useRef<CharacterType | null>(null);
+  const soundRef = useRef<Howl | null>(null);
+
+  // Effect to initialize and clean up the sound
+  useEffect(() => {
+    // Initialize the sound only once
+    soundRef.current = new Howl({
+      src: [MainMenuSound],
+      loop: true,
+      volume: 0.5,
+      html5: true,
+    });
+
+    // The cleanup function will run when the component unmounts
+    return () => {
+      // Unload the sound from memory
+      if (soundRef.current) {
+        soundRef.current.unload();
+        soundRef.current = null;
+      }
+    };
+  }, []); // The empty array ensures this effect runs only once
+
+  // Function to start playing music if it's not already playing
+  const playMusic = () => {
+    const sound = soundRef.current;
+    if (sound && !sound.playing()) {
+      sound.play();
+    }
+  };
 
   useEffect(() => {
     const handleRoomCreated = (data: { roomCode: string }) => {
@@ -172,6 +203,7 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
                 cursor: "pointer",
               }}
               onClick={() => {
+                playMusic(); // Start music on user interaction
                 setMode("host");
                 setTakenCharacters([]); // Hosts start with no taken characters
                 setJoinError(""); // Clear any errors
@@ -191,6 +223,7 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
                 cursor: "pointer",
               }}
               onClick={() => {
+                playMusic(); // Start music on user interaction
                 setMode("join");
                 setStep("join");
               }}
