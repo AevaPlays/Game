@@ -1,5 +1,9 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { Player } from "../shared/types/PlayerTypes";
+import { Howl } from "howler";
+import ButtonSound from "../public/audio/Button.mp3";
+import WinnerSound from "../public/audio/Winner.mp3";
+import LoserSound from "../public/audio/Loser.mp3";
 
 interface WinMenuProps {
   winnerId: number;
@@ -19,6 +23,51 @@ const WinMenu: React.FC<WinMenuProps> = ({
   const isWinner = winnerId === currentPlayerId;
   const winner = players.find((p) => p.id === winnerId);
   const winnerCharacterName = winner?.charactername ?? "Unknown";
+
+  // Refs for audio functionality
+  const winnerSoundRef = useRef<Howl | null>(null);
+  const loserSoundRef = useRef<Howl | null>(null);
+  const buttonSoundRef = useRef<Howl | null>(null);
+
+  // Initialize and play sounds based on win/loss state
+  useEffect(() => {
+    winnerSoundRef.current = new Howl({
+      src: [WinnerSound],
+      volume: 0.5,
+      html5: true,
+    });
+
+    loserSoundRef.current = new Howl({
+      src: [LoserSound],
+      volume: 0.5,
+      html5: true,
+    });
+    
+    buttonSoundRef.current = new Howl({
+      src: [ButtonSound],
+      volume: 0.5,
+      html5: true,
+    });
+    
+    // Play the win or lose sound when the component mounts
+    if (isWinner) {
+      winnerSoundRef.current?.play();
+    } else {
+      loserSoundRef.current?.play();
+    }
+
+    // Cleanup function to unload sounds when the component unmounts
+    return () => {
+      winnerSoundRef.current?.unload();
+      loserSoundRef.current?.unload();
+      buttonSoundRef.current?.unload();
+    };
+  }, [isWinner]);
+
+  // Function to play button sound
+  const playButtonSound = () => {
+    buttonSoundRef.current?.play();
+  };
 
   // Sort players for leaderboard
   const sortedPlayers = [...players].sort((a, b) => b.score - a.score);
@@ -75,7 +124,10 @@ const WinMenu: React.FC<WinMenuProps> = ({
       </div>
 
       <button
-        onClick={onPlayAgain}
+        onClick={() => {
+          playButtonSound();
+          onPlayAgain();
+        }}
         style={{
           marginTop: "30px",
           padding: "12px 24px",

@@ -16,6 +16,10 @@ import { LeaderboardRenderingService } from "@/frontend/services/LeaderboardRend
 import WinMenu from "./WinMenu";
 import RestartButton from "./RestartButton";
 import { GameStats } from "./GameStats";
+import { Howl } from "howler"; // Import Howl
+import ButtonSound from "../public/audio/Button.mp3"; // Import audio files
+import GameThemeSound from "../public/audio/GameTheme.mp3";
+import PickUpSound from "../public/audio/PickUp.mp3";
 
 export const MainGameComponent: React.FC = () => {
   const [elapsedTime, setElapsedTime] = useState(0);
@@ -50,6 +54,58 @@ export const MainGameComponent: React.FC = () => {
   const gameLoopServiceRef = useRef<GameLoopService | null>(null);
   const [stats, setStats] = useState<FpsData>({ fps: 0, lastUpdate: 0 });
   const statsServiceRef = useRef<StatsService | null>(null);
+  // Refs for audio functionality
+  const gameThemeSoundRef = useRef<Howl | null>(null);
+  const buttonSoundRef = useRef<Howl | null>(null);
+  const pickUpSoundRef = useRef<Howl | null>(null);
+
+  // Initialize and clean up audio
+  useEffect(() => {
+    gameThemeSoundRef.current = new Howl({
+      src: [GameThemeSound],
+      loop: true,
+      volume: 0.2,
+      html5: false,
+    });
+
+    buttonSoundRef.current = new Howl({
+      src: [ButtonSound],
+      volume: 0.5,
+      html5: true,
+    });
+    
+    // PickUpSound is now correctly initialized here
+    pickUpSoundRef.current = new Howl({
+      src: [PickUpSound],
+      volume: 0.5,
+      html5: false, // use Web Audio API for better performance
+    });
+
+    return () => {
+      gameThemeSoundRef.current?.unload();
+      buttonSoundRef.current?.unload();
+      pickUpSoundRef.current?.unload();
+    };
+  }, []);
+
+  const playButtonSound = () => {
+    buttonSoundRef.current?.play();
+  };
+
+  const playThemeMusic = () => {
+    if (gameThemeSoundRef.current && !gameThemeSoundRef.current.playing()) {
+      gameThemeSoundRef.current.play();
+    }
+  };
+
+  const stopThemeMusic = () => {
+    gameThemeSoundRef.current?.stop();
+  };
+
+  const playPickUpSound = () => {
+    // This will now correctly play the sound when called.
+    pickUpSoundRef.current?.play();
+  };
 
   // useCallback to prevent stale isPaused state in the input handler
   const sendInputCallback = useCallback(
@@ -125,6 +181,13 @@ export const MainGameComponent: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    // Control game theme music based on isRunning and isPaused states
+    if (isRunning && !isPaused) {
+      playThemeMusic();
+    } else {
+      stopThemeMusic();
+    }
+
     if (isMenuOpen || !containerRef.current || !rootRef.current) return;
 
     setupGameContainer(containerRef.current, { width: 828, height: 598 });
@@ -184,7 +247,22 @@ export const MainGameComponent: React.FC = () => {
       statsServiceRef.current?.stopMeasuring();
       gameLoopServiceRef.current?.stop();
     };
-  }, [isMenuOpen, sendInputCallback]);
+  }, [isMenuOpen, sendInputCallback, isRunning, isPaused]);
+
+  // New useEffect to handle item pickup sound
+  useEffect(() => {
+    const onPickUp = (data: { playerId: number }) => {
+      const currentPlayerId = playerRenderingServiceRef.current?.getCurrentPlayerId();
+      if (currentPlayerId === data.playerId) {
+        playPickUpSound();
+      }
+    };
+    clientSocketService.on("item_picked_up", onPickUp);
+
+    return () => {
+      clientSocketService.off("item_picked_up", onPickUp);
+    };
+  }, []);
 
   useEffect(() => {
     const tick = () => {
@@ -228,6 +306,7 @@ export const MainGameComponent: React.FC = () => {
   };
 
   const handleStart = () => {
+    playButtonSound();
     if (isWin) return;
     if (!isRunning && selectedCharacter) {
       clientSocketService.emitGameStart();
@@ -236,6 +315,7 @@ export const MainGameComponent: React.FC = () => {
   };
 
   const handleQuit = () => {
+    playButtonSound();
     if (isRunning && selectedCharacter) {
       clientSocketService.emitGameQuit();
       // Don't call resetGameState immediately - let server broadcast handle it
@@ -244,6 +324,7 @@ export const MainGameComponent: React.FC = () => {
 
   // Handler for the pause button
   const handlePauseToggle = () => {
+    playButtonSound();
     if (isWin) return;
     if (!isRunning || !selectedCharacter) return;
 

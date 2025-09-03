@@ -3,6 +3,7 @@ import { clientSocketService } from "../frontend/websocket/ClientGameSocketEvent
 import { CharacterType, Player } from "../shared/types/PlayerTypes";
 import { Howl } from "howler";
 import MainMenuSound from "../public/audio/MainMenu.mp3";
+import Button from "../public/audio/Button.mp3";
 
 interface MenuContainerProps {
   onStart: (character: CharacterType, mode: "host" | "join", roomCode?: string) => void;
@@ -24,32 +25,52 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
   const [takenCharacters, setTakenCharacters] = useState<CharacterType[]>([]);
   const [joinError, setJoinError] = useState<string>("");
   const attemptedCharacterRef = useRef<CharacterType | null>(null);
-  const soundRef = useRef<Howl | null>(null);
+  const menuSoundRef = useRef<Howl | null>(null);
+  const buttonSoundRef = useRef<Howl | null>(null);
 
   // Effect to initialize and clean up the sound
   useEffect(() => {
-    // Initialize the sound only once
-    soundRef.current = new Howl({
+    // Initialize the sounds only once
+    menuSoundRef.current = new Howl({
       src: [MainMenuSound],
       loop: true,
+      volume: 0.3,
+      html5: true,
+    });
+
+    buttonSoundRef.current = new Howl({
+      src: [Button],
+      loop: false,
       volume: 0.5,
       html5: true,
     });
 
     // The cleanup function will run when the component unmounts
     return () => {
-      // Unload the sound from memory
-      if (soundRef.current) {
-        soundRef.current.unload();
-        soundRef.current = null;
+      // Unload the sounds from memory
+      if (menuSoundRef.current) {
+        menuSoundRef.current.unload();
+        menuSoundRef.current = null;
+      }
+      if (buttonSoundRef.current) {
+        buttonSoundRef.current.unload();
+        buttonSoundRef.current = null;
       }
     };
-  }, []); // The empty array ensures this effect runs only once
+  }, []);
 
   // Function to start playing music if it's not already playing
   const playMusic = () => {
-    const sound = soundRef.current;
+    const sound = menuSoundRef.current;
     if (sound && !sound.playing()) {
+      sound.play();
+    }
+  };
+
+  // Function to play the button sound
+  const playButtonSound = () => {
+    const sound = buttonSoundRef.current;
+    if (sound) {
       sound.play();
     }
   };
@@ -203,6 +224,7 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
                 cursor: "pointer",
               }}
               onClick={() => {
+                playButtonSound();
                 playMusic(); // Start music on user interaction
                 setMode("host");
                 setTakenCharacters([]); // Hosts start with no taken characters
@@ -223,6 +245,7 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
                 cursor: "pointer",
               }}
               onClick={() => {
+                playButtonSound();
                 playMusic(); // Start music on user interaction
                 setMode("join");
                 setStep("join");
@@ -282,6 +305,7 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
                 cursor: "pointer",
               }}
               onClick={() => {
+                playButtonSound();
                 setRoomCode("");
                 setJoinError("");
                 setStep("mode");
@@ -301,6 +325,7 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
               }}
               onClick={() => {
                 if (roomCode.trim()) {
+                  playButtonSound();
                   setJoinError(""); // Clear any previous errors
                   clientSocketService.getRoomInfo(roomCode);
                 }
@@ -358,7 +383,10 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
               return (
                 <div key={char.name} style={{ textAlign: "center" }}>
                   <button
-                    onClick={() => !isCharacterTaken && handleSelect(char.name)}
+                    onClick={() => {
+                      playButtonSound();
+                      !isCharacterTaken && handleSelect(char.name);
+                    }}
                     disabled={isCharacterTaken}
                     style={{
                       padding: "12px 32px",
@@ -404,6 +432,7 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
             }}
             onClick={() => {
               if (selectedCharacter && mode) {
+                playButtonSound();
                 setJoinError(""); // Clear any previous errors
                 attemptedCharacterRef.current = selectedCharacter; // Track the character we're trying to join with
                 clientSocketService.joinGame({
@@ -480,7 +509,10 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
                 fontSize: "16px",
                 cursor: "pointer",
               }}
-              onClick={handleProceedToGame}
+              onClick={() => {
+                playButtonSound();
+                handleProceedToGame();
+              }}
             >
               Proceed to Game
             </button>
