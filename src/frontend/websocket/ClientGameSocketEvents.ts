@@ -1,7 +1,6 @@
 import { io, Socket } from "socket.io-client";
 import { PlayerRenderingService } from "../services/PlayerRenderingService";
 import { ResourceRenderingService } from "../services/ResourceRenderingService";
-import { InventoryRenderingService } from "../services/InventoryRenderingService";
 import { CharacterType, Player, GameWinEvent } from "../../shared/types/PlayerTypes";
 
 type GameStartedEventData = {
@@ -36,7 +35,8 @@ export class ClientGameSocketEvents {
   // Services are now nullable and initialized later
   private playerRenderingService: PlayerRenderingService | null = null;
   private resourceRenderingService: ResourceRenderingService | null = null;
-  private inventoryRenderingService: InventoryRenderingService | null = null;
+  private setInventoryData: ((data: { inventory: any[]; totalScore: number }) => void) | null =
+    null;
   private setLeaderboardData: ((players: Player[]) => void) | null = null;
   private setPaused: ((isPaused: boolean) => void) | null = null;
   private setActor: ((actor: number | null) => void) | null = null;
@@ -103,12 +103,12 @@ export class ClientGameSocketEvents {
   public registerServices(
     playerRenderingService: PlayerRenderingService,
     resourceRenderingService: ResourceRenderingService,
-    inventoryRenderingService: InventoryRenderingService,
+    setInventoryData: (data: { inventory: any[]; totalScore: number }) => void,
     setLeaderboardData: (players: Player[]) => void
   ): void {
     this.playerRenderingService = playerRenderingService;
     this.resourceRenderingService = resourceRenderingService;
-    this.inventoryRenderingService = inventoryRenderingService;
+    this.setInventoryData = setInventoryData;
     this.setLeaderboardData = setLeaderboardData;
     // TODO: check later if this is really for race conditions or is redundant
     // If the player ID was already received, set it on the rendering service now.
@@ -311,14 +311,10 @@ export class ClientGameSocketEvents {
 
     // Handle inventory updates
     this.socket.on("inventory_updated", (data) => {
-      if (
-        data.playerId === this.localPlayerId &&
-        data.inventory &&
-        this.inventoryRenderingService
-      ) {
+      if (data.playerId === this.localPlayerId && data.inventory && this.setInventoryData) {
         // Assume totalScore is available in data or calculate from inventory
         const totalScore = data.totalScore || 0;
-        this.inventoryRenderingService.renderInventory(data.inventory, totalScore);
+        this.setInventoryData({ inventory: data.inventory, totalScore });
       }
     });
 

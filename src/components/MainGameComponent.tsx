@@ -5,11 +5,10 @@ import { clientSocketService } from "../frontend/websocket/ClientGameSocketEvent
 import { StatsService, FpsData } from "../frontend/services/StatsService";
 import { ResourceRenderingService } from "@/frontend/services/ResourceRenderingService";
 import { InputService } from "@/frontend/services/InputService";
-import { InventoryRenderingService } from "@/frontend/services/InventoryRenderingService";
 import { MenuContainer } from "./Menu";
 import { GameLoopService } from "@/frontend/services/GameLoopService";
 import { CharacterType, GameWinEvent, Player } from "@/shared/types/PlayerTypes";
-import Inventory from "./Inventory";
+import Inventory, { InventoryItem } from "./Inventory";
 import Leaderboard from "./Leaderboard";
 import { TileRenderingService } from "@/frontend/services/TileRenderingService";
 import WinMenu from "./WinMenu";
@@ -33,6 +32,10 @@ export const MainGameComponent: React.FC = () => {
   const [winnerScore, setWinnerScore] = useState<number | null>(null);
   const [players, setPlayers] = useState<Player[]>([]);
   const [leaderboardData, setLeaderboardData] = useState<Player[]>([]);
+  const [inventoryData, setInventoryData] = useState<{
+    inventory: InventoryItem[];
+    totalScore: number;
+  }>({ inventory: [], totalScore: 0 });
 
   useEffect(() => {
     isPausedRef.current = isPaused;
@@ -44,7 +47,6 @@ export const MainGameComponent: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRenderingServiceRef = useRef<PlayerRenderingService | null>(null);
   const resourceRenderingServiceRef = useRef<ResourceRenderingService | null>(null);
-  const inventoryRenderingServiceRef = useRef<InventoryRenderingService | null>(null);
   const inputServiceRef = useRef<InputService | null>(null);
   const gameLoopServiceRef = useRef<GameLoopService | null>(null);
   const [stats, setStats] = useState<FpsData>({ fps: 0, lastUpdate: 0 });
@@ -64,7 +66,6 @@ export const MainGameComponent: React.FC = () => {
   const resetGameState = useCallback(() => {
     playerRenderingServiceRef.current?.cleanup();
     resourceRenderingServiceRef.current?.cleanup?.();
-    inventoryRenderingServiceRef.current?.cleanup?.();
     inputServiceRef.current?.cleanup?.();
     statsServiceRef.current?.stopMeasuring();
     gameLoopServiceRef.current?.stop();
@@ -133,13 +134,12 @@ export const MainGameComponent: React.FC = () => {
     // Initialize rendering services
     playerRenderingServiceRef.current = new PlayerRenderingService(containerRef.current);
     resourceRenderingServiceRef.current = new ResourceRenderingService(containerRef.current);
-    inventoryRenderingServiceRef.current = new InventoryRenderingService();
 
     // Register rendering services with the singleton socket service
     clientSocketService.registerServices(
       playerRenderingServiceRef.current,
       resourceRenderingServiceRef.current,
-      inventoryRenderingServiceRef.current,
+      setInventoryData, // Pass state setter instead of service
       setLeaderboardData // Pass state setter instead of service
     );
     clientSocketService.registerPauseHandlers(setIsPaused, setPausedBy);
@@ -175,7 +175,6 @@ export const MainGameComponent: React.FC = () => {
     return () => {
       playerRenderingServiceRef.current?.cleanup();
       resourceRenderingServiceRef.current?.cleanup();
-      inventoryRenderingServiceRef.current?.cleanup();
       inputServiceRef.current?.cleanup();
       statsServiceRef.current?.stopMeasuring();
       gameLoopServiceRef.current?.stop();
@@ -234,7 +233,7 @@ export const MainGameComponent: React.FC = () => {
   const handleQuit = () => {
     if (isRunning && selectedCharacter) {
       clientSocketService.emitGameQuit();
-      // Don't call resetGameState immediately - let server broadcast handle it
+      
     }
   };
 
@@ -333,7 +332,7 @@ export const MainGameComponent: React.FC = () => {
       setWinnerScore(null);
 
       // Clear frontend UI displays
-      inventoryRenderingServiceRef.current?.renderInitialInventory();
+      setInventoryData({ inventory: [], totalScore: 0 });
       setLeaderboardData([]);
       resourceRenderingServiceRef.current?.cleanup?.();
       playerRenderingServiceRef.current?.cleanup();
@@ -389,7 +388,7 @@ export const MainGameComponent: React.FC = () => {
           flexWrap: "wrap",
         }}
       >
-        <Inventory />
+        <Inventory inventory={inventoryData.inventory} totalScore={inventoryData.totalScore} />
         {/*Connection*/}
         <div
           style={{
