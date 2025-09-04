@@ -359,11 +359,9 @@ export function registerServerGameSocketEvents(io: Server): void {
         const inventorySummary = room.playerLogicService.getPlayerInventorySummary(playerId);
         if (inventorySummary) {
           console.log(
-            `[Server] Broadcasting inventory_updated for player ${playerId} to room ${roomCode}:`,
-            inventorySummary
+            `[Server] Broadcasting inventory_updated for player ${playerId} to room ${roomCode}:`
           );
 
-          //TODO: remove Config from the console log
           // Broadcast inventory update to all players in the room
           io.to(roomCode).emit("inventory_updated", {
             playerId: playerId,

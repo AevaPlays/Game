@@ -3,32 +3,6 @@ import { PlayerRenderingService } from "../services/PlayerRenderingService";
 import { ResourceRenderingService } from "../services/ResourceRenderingService";
 import { CharacterType, Player, GameWinEvent } from "../../shared/types/PlayerTypes";
 
-type GameStartedEventData = {
-  gameState: { players: Player[]; playerCount: number; timestamp: number };
-  actor: number;
-};
-
-type GamePausedEventData = {
-  gameState: { players: Player[] };
-  actor: number;
-};
-
-type GameResumedEventData = {
-  gameState: { players: Player[] };
-  actor: number;
-};
-
-type GameQuittedEventData = {
-  gameState: { players: Player[] };
-  actor: number;
-  quittingPlayer: Player;
-};
-
-type GameRestartedEventData = {
-  gameState: { players: Player[] };
-  actor: number;
-};
-
 const SERVER_URL = undefined; //this will default to window.location
 export class ClientGameSocketEvents {
   private socket: Socket;
@@ -233,15 +207,9 @@ export class ClientGameSocketEvents {
     }
   }
 
-  private findPlayerById(players: Player[], playerId: number): Player | undefined {
-    return players.find((p) => p.id === playerId);
-  }
-
   private registerGameEvents(): void {
     // Initial game state from server
-    this.socket.on("game_started", (data: GameStartedEventData) => {
-      const host = this.findPlayerById(data.gameState.players, data.actor);
-      console.log(`Player ${host?.charactername} started the game`);
+    this.socket.on("game_started", (data: { gameState: { players: Player[] } }) => {
       if (this.setIsRunning) {
         this.setIsRunning(true);
       }
@@ -285,22 +253,18 @@ export class ClientGameSocketEvents {
       console.warn("Move rejected:", data);
     });
 
-    this.socket.on("game_paused", (data: GamePausedEventData) => {
-      const player = this.findPlayerById(data.gameState.players, data.actor);
-      console.log(`Game paused by ${player?.charactername}`);
+    this.socket.on("game_paused", (data: { actor: number }) => {
       if (this.setPaused) this.setPaused(true);
       if (this.setActor) this.setActor(data.actor);
     });
 
-    this.socket.on("game_resumed", (data: GameResumedEventData) => {
-      const player = this.findPlayerById(data.gameState.players, data.actor);
-      console.log(`Game resumed by ${player?.charactername}`);
+    this.socket.on("game_resumed", () => {
       if (this.setPaused) this.setPaused(false);
       if (this.setActor) this.setActor(null);
     });
 
-    this.socket.on("game_quitted", (data: GameQuittedEventData) => {
-      console.log(`Game quit by ${data.quittingPlayer?.charactername}`);
+    this.socket.on("game_quitted", () => {
+      // Game quit handling can be added here if needed
     });
 
     this.socket.on("resources_updated", (data) => {
@@ -331,9 +295,7 @@ export class ClientGameSocketEvents {
       }
     });
 
-    this.socket.on("game_restarted", (data: GameRestartedEventData) => {
-      const player = this.findPlayerById(data.gameState.players, data.actor);
-      console.log(`Game restarted by ${player?.charactername}`);
+    this.socket.on("game_restarted", (data: any) => {
       // Dispatch custom event to trigger restart behavior in components
       window.dispatchEvent(new CustomEvent("gameRestarted", { detail: data }));
     });
