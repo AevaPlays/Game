@@ -48,4 +48,6 @@ export interface Resource {
   gridPosition: Position;
   value: number;
   isCollected: boolean; // Indicates if the resource has been collected
+  spawnTime: number; // Timestamp when the resource was spawned
+  totalPausedTime: number; // Total time spent paused (in milliseconds)
 }

@@ -44,8 +44,9 @@ export function registerServerGameSocketEvents(io: Server): void {
           const resourceLogicService = new ResourceLogicService(32);
           const playerLogicService = new PlayerLogicService(gridService, resourceLogicService);
           const resourceManager = new ResourceManager(resourceLogicService, gridService, {
-            spawnInterval: 4000,
+            spawnInterval: 2000,
             maxResourcesOnMap: 8,
+            mushroomExpirationTime: 10000, // 10 seconds
           });
           const leaderboardLogicService = new LeaderboardLogicService();
 
@@ -213,9 +214,10 @@ export function registerServerGameSocketEvents(io: Server): void {
       // Start game loops for this room
       if (!room.resourceSpawnLoopStarted) {
         room.resourceSpawnInterval = setInterval(() => {
-          if (playerLogicService.getIsGamePaused()) return;
+          const isGamePaused = playerLogicService.getIsGamePaused();
+          if (isGamePaused) return;
           if (resourceLogicService.getActiveResources().length < 8) {
-            resourceManager.update();
+            resourceManager.update(isGamePaused);
             io.to(roomCode).emit("resources_updated", {
               resources: resourceLogicService.getActiveResources(),
             });
@@ -240,6 +242,9 @@ export function registerServerGameSocketEvents(io: Server): void {
       const room = rooms.get(roomCode);
       const playerId = socket.data.playerId;
       if (room && playerId && !room.isWin && room.playerLogicService.pauseGame(playerId)) {
+        // Notify resource service about the pause
+        room.resourceLogicService.onGamePaused();
+
         const actorPlayer = room.playerLogicService.getPlayers().find((p) => p.id === playerId);
         if (actorPlayer) {
           io.to(roomCode).emit("gameNotification", {
@@ -260,6 +265,9 @@ export function registerServerGameSocketEvents(io: Server): void {
       const room = rooms.get(roomCode);
       const playerId = socket.data.playerId;
       if (room && playerId && !room.isWin && room.playerLogicService.resumeGame(playerId)) {
+        // Notify resource service about the resume
+        room.resourceLogicService.onGameResumed();
+
         const actorPlayer = room.playerLogicService.getPlayers().find((p) => p.id === playerId);
         if (actorPlayer) {
           io.to(roomCode).emit("gameNotification", {

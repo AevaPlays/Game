@@ -6,6 +6,7 @@ import { getRandomResourceType } from "../../shared/gameLogic/resourceUtils";
 export interface ResourceManagerConfig {
   spawnInterval: number;
   maxResourcesOnMap: number;
+  mushroomExpirationTime: number; // Time in milliseconds after which mushrooms expire
 }
 
 export class ResourceManager {
@@ -29,8 +30,20 @@ export class ResourceManager {
   /**
    * Called every frame to handle resource spawning and collection
    */
-  update(): void {
+  update(isGamePaused: boolean = false): void {
+    if (!isGamePaused) {
+      this.handleMushroomExpiration();
+    }
     this.handleResourceSpawning();
+  }
+
+  private handleMushroomExpiration(): void {
+    const removedCount = this.resourceService.removeExpiredMushrooms(
+      this.config.mushroomExpirationTime
+    );
+    if (removedCount > 0) {
+      console.log(`[ResourceManager] Removed ${removedCount} expired mushrooms`);
+    }
   }
 
   private handleResourceSpawning(): void {
