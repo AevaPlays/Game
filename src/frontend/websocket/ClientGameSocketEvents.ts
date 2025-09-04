@@ -2,7 +2,6 @@ import { io, Socket } from "socket.io-client";
 import { PlayerRenderingService } from "../services/PlayerRenderingService";
 import { ResourceRenderingService } from "../services/ResourceRenderingService";
 import { InventoryRenderingService } from "../services/InventoryRenderingService";
-import { LeaderboardRenderingService } from "../services/LeaderboardRenderingService";
 import { CharacterType, Player, GameWinEvent } from "../../shared/types/PlayerTypes";
 
 type GameStartedEventData = {
@@ -38,7 +37,7 @@ export class ClientGameSocketEvents {
   private playerRenderingService: PlayerRenderingService | null = null;
   private resourceRenderingService: ResourceRenderingService | null = null;
   private inventoryRenderingService: InventoryRenderingService | null = null;
-  private leaderboardRenderingService: LeaderboardRenderingService | null = null;
+  private setLeaderboardData: ((players: Player[]) => void) | null = null;
   private setPaused: ((isPaused: boolean) => void) | null = null;
   private setActor: ((actor: number | null) => void) | null = null;
   private setIsRunning: ((isRunning: boolean) => void) | null = null;
@@ -105,12 +104,12 @@ export class ClientGameSocketEvents {
     playerRenderingService: PlayerRenderingService,
     resourceRenderingService: ResourceRenderingService,
     inventoryRenderingService: InventoryRenderingService,
-    leaderboardRenderingService: LeaderboardRenderingService
+    setLeaderboardData: (players: Player[]) => void
   ): void {
     this.playerRenderingService = playerRenderingService;
     this.resourceRenderingService = resourceRenderingService;
     this.inventoryRenderingService = inventoryRenderingService;
-    this.leaderboardRenderingService = leaderboardRenderingService;
+    this.setLeaderboardData = setLeaderboardData;
     // TODO: check later if this is really for race conditions or is redundant
     // If the player ID was already received, set it on the rendering service now.
     if (this.localPlayerId !== null && this.playerRenderingService) {
@@ -324,8 +323,8 @@ export class ClientGameSocketEvents {
     });
 
     this.socket.on("leaderboard_updated", (data: { players: Player[] }) => {
-      if (data.players && this.leaderboardRenderingService) {
-        this.leaderboardRenderingService.renderLeaderboard(data.players);
+      if (data.players && this.setLeaderboardData) {
+        this.setLeaderboardData(data.players);
       }
     });
 

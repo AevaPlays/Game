@@ -12,7 +12,6 @@ import { CharacterType, GameWinEvent, Player } from "@/shared/types/PlayerTypes"
 import Inventory from "./Inventory";
 import Leaderboard from "./Leaderboard";
 import { TileRenderingService } from "@/frontend/services/TileRenderingService";
-import { LeaderboardRenderingService } from "@/frontend/services/LeaderboardRenderingService";
 import WinMenu from "./WinMenu";
 import RestartButton from "./RestartButton";
 import { GameStats } from "./GameStats";
@@ -33,6 +32,7 @@ export const MainGameComponent: React.FC = () => {
   const [winnerId, setWinnerId] = useState<number | null>(null);
   const [winnerScore, setWinnerScore] = useState<number | null>(null);
   const [players, setPlayers] = useState<Player[]>([]);
+  const [leaderboardData, setLeaderboardData] = useState<Player[]>([]);
 
   useEffect(() => {
     isPausedRef.current = isPaused;
@@ -45,7 +45,6 @@ export const MainGameComponent: React.FC = () => {
   const playerRenderingServiceRef = useRef<PlayerRenderingService | null>(null);
   const resourceRenderingServiceRef = useRef<ResourceRenderingService | null>(null);
   const inventoryRenderingServiceRef = useRef<InventoryRenderingService | null>(null);
-  const leaderboardRenderingServiceRef = useRef<LeaderboardRenderingService | null>(null);
   const inputServiceRef = useRef<InputService | null>(null);
   const gameLoopServiceRef = useRef<GameLoopService | null>(null);
   const [stats, setStats] = useState<FpsData>({ fps: 0, lastUpdate: 0 });
@@ -66,7 +65,6 @@ export const MainGameComponent: React.FC = () => {
     playerRenderingServiceRef.current?.cleanup();
     resourceRenderingServiceRef.current?.cleanup?.();
     inventoryRenderingServiceRef.current?.cleanup?.();
-    leaderboardRenderingServiceRef.current?.cleanup?.();
     inputServiceRef.current?.cleanup?.();
     statsServiceRef.current?.stopMeasuring();
     gameLoopServiceRef.current?.stop();
@@ -136,14 +134,13 @@ export const MainGameComponent: React.FC = () => {
     playerRenderingServiceRef.current = new PlayerRenderingService(containerRef.current);
     resourceRenderingServiceRef.current = new ResourceRenderingService(containerRef.current);
     inventoryRenderingServiceRef.current = new InventoryRenderingService();
-    leaderboardRenderingServiceRef.current = new LeaderboardRenderingService();
 
     // Register rendering services with the singleton socket service
     clientSocketService.registerServices(
       playerRenderingServiceRef.current,
       resourceRenderingServiceRef.current,
       inventoryRenderingServiceRef.current,
-      leaderboardRenderingServiceRef.current
+      setLeaderboardData // Pass state setter instead of service
     );
     clientSocketService.registerPauseHandlers(setIsPaused, setPausedBy);
     clientSocketService.registerIsRunningHandler(setIsRunning);
@@ -179,7 +176,6 @@ export const MainGameComponent: React.FC = () => {
       playerRenderingServiceRef.current?.cleanup();
       resourceRenderingServiceRef.current?.cleanup();
       inventoryRenderingServiceRef.current?.cleanup();
-      leaderboardRenderingServiceRef.current?.cleanup();
       inputServiceRef.current?.cleanup();
       statsServiceRef.current?.stopMeasuring();
       gameLoopServiceRef.current?.stop();
@@ -338,7 +334,7 @@ export const MainGameComponent: React.FC = () => {
 
       // Clear frontend UI displays
       inventoryRenderingServiceRef.current?.renderInitialInventory();
-      leaderboardRenderingServiceRef.current?.renderInitialLeaderboard();
+      setLeaderboardData([]);
       resourceRenderingServiceRef.current?.cleanup?.();
       playerRenderingServiceRef.current?.cleanup();
     };
@@ -495,7 +491,7 @@ export const MainGameComponent: React.FC = () => {
           />
         </div>
         {/* Leaderboard */}
-        <Leaderboard />
+        <Leaderboard entries={leaderboardData} />
       </div>
     </div>
   );

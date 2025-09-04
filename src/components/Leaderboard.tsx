@@ -1,4 +1,14 @@
 import React from "react";
+import { Player } from "../shared/types/PlayerTypes";
+
+interface LeaderboardEntry {
+  name: string;
+  score: number | string;
+}
+
+interface LeaderboardProps {
+  entries?: Player[];
+}
 
 const leaderboardContainerStyle: React.CSSProperties = {
   width: "220px",
@@ -33,12 +43,18 @@ const leaderboardListItemStyle: React.CSSProperties = {
   borderBottom: "1px solid #3a5a52",
 };
 
-const Leaderboard = () => {
+const Leaderboard: React.FC<LeaderboardProps> = ({ entries = [] }) => {
+  // Always show 4 slots, pad with empty entries
+  const displayEntries: LeaderboardEntry[] = [
+    ...entries.slice(0, 4).map((player) => ({ name: player.charactername, score: player.score })),
+    ...Array(Math.max(0, 4 - entries.length)).fill({ name: "-", score: "-" }),
+  ].slice(0, 4);
+
   return (
     <div style={leaderboardContainerStyle}>
       <h2 style={leaderboardTitleStyle}>Leaderboard</h2>
-      <ul id="leaderboard-list" style={leaderboardListStyle}>
-        {[...Array(4)].map((_, index) => (
+      <ul style={leaderboardListStyle}>
+        {displayEntries.map((entry, index) => (
           <li
             key={index}
             style={{
@@ -47,8 +63,8 @@ const Leaderboard = () => {
             }}
           >
             <span>{index + 1}. </span>
-            <span id={`leaderboard-name-${index}`}>-</span>
-            <span id={`leaderboard-score-${index}`}>-</span>
+            <span>{entry.name}</span>
+            <span>{entry.score}</span>
           </li>
         ))}
       </ul>
