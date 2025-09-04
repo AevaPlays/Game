@@ -1,7 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { Player } from "../shared/types/PlayerTypes";
 import { Howl } from "howler";
-import ButtonSound from "../public/audio/Button.mp3";
 import WinnerSound from "../public/audio/Winner.mp3";
 import LoserSound from "../public/audio/Loser.mp3";
 
@@ -27,9 +26,8 @@ const WinMenu: React.FC<WinMenuProps> = ({
   // Refs for audio functionality
   const winnerSoundRef = useRef<Howl | null>(null);
   const loserSoundRef = useRef<Howl | null>(null);
-  const buttonSoundRef = useRef<Howl | null>(null);
 
-  // Initialize and play sounds based on win/loss state
+  // Initialize audio sounds
   useEffect(() => {
     winnerSoundRef.current = new Howl({
       src: [WinnerSound],
@@ -42,32 +40,27 @@ const WinMenu: React.FC<WinMenuProps> = ({
       volume: 0.5,
       html5: true,
     });
-    
-    buttonSoundRef.current = new Howl({
-      src: [ButtonSound],
-      volume: 0.5,
-      html5: true,
-    });
-    
-    // Play the win or lose sound when the component mounts
-    if (isWinner) {
-      winnerSoundRef.current?.play();
-    } else {
-      loserSoundRef.current?.play();
-    }
 
     // Cleanup function to unload sounds when the component unmounts
     return () => {
       winnerSoundRef.current?.unload();
       loserSoundRef.current?.unload();
-      buttonSoundRef.current?.unload();
     };
-  }, [isWinner]);
+  }, []); // Empty dependency array - initialize sounds once
 
-  // Function to play button sound
-  const playButtonSound = () => {
-    buttonSoundRef.current?.play();
-  };
+  // Play win/lose sound based on result
+  useEffect(() => {
+    // Small delay to ensure sounds are loaded before playing
+    const timer = setTimeout(() => {
+      if (isWinner) {
+        winnerSoundRef.current?.play();
+      } else {
+        loserSoundRef.current?.play();
+      }
+    }, 100);
+
+    return () => clearTimeout(timer);
+  }, [isWinner]);
 
   // Sort players for leaderboard
   const sortedPlayers = [...players].sort((a, b) => b.score - a.score);
@@ -100,7 +93,7 @@ const WinMenu: React.FC<WinMenuProps> = ({
       <p style={{ fontSize: "1.5rem", color: "#FFFFFF" }}>
         {winnerCharacterName} is the winner with a score of {winnerScore}!
       </p>
-      
+
       {/* Leaderboard section */}
       <div style={{ marginTop: "20px" }}>
         <h3 style={{ fontSize: "1.2rem", marginBottom: "10px" }}>Final Scores</h3>
@@ -125,7 +118,6 @@ const WinMenu: React.FC<WinMenuProps> = ({
 
       <button
         onClick={() => {
-          playButtonSound();
           onPlayAgain();
         }}
         style={{
@@ -139,12 +131,8 @@ const WinMenu: React.FC<WinMenuProps> = ({
           fontSize: "1rem",
           transition: "background-color 0.2s ease",
         }}
-        onMouseOver={(e) =>
-          ((e.target as HTMLButtonElement).style.backgroundColor = "#1976D2")
-        }
-        onMouseOut={(e) =>
-          ((e.target as HTMLButtonElement).style.backgroundColor = "#2196F3")
-        }
+        onMouseOver={(e) => ((e.target as HTMLButtonElement).style.backgroundColor = "#1976D2")}
+        onMouseOut={(e) => ((e.target as HTMLButtonElement).style.backgroundColor = "#2196F3")}
       >
         Play Again
       </button>
