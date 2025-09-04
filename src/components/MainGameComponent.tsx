@@ -59,6 +59,8 @@ export const MainGameComponent: React.FC = () => {
   const gameThemeSoundRef = useRef<Howl | null>(null);
   const buttonSoundRef = useRef<Howl | null>(null);
   const pickUpSoundRef = useRef<Howl | null>(null);
+  // Ref to track previous score for pickup sound detection
+  const previousScoreRef = useRef<number>(0);
 
   // Initialize and clean up audio
   useEffect(() => {
@@ -249,20 +251,19 @@ export const MainGameComponent: React.FC = () => {
     };
   }, [isMenuOpen, sendInputCallback]);
 
-  // New useEffect to handle item pickup sound
+  // Handle pickup sound based on inventory score changes
   useEffect(() => {
-    const onPickUp = (data: { playerId: number }) => {
-      const currentPlayerId = playerRenderingServiceRef.current?.getCurrentPlayerId();
-      if (currentPlayerId === data.playerId) {
-        playPickUpSound();
-      }
-    };
-    clientSocketService.on("item_picked_up", onPickUp);
+    const currentScore = inventoryData.totalScore;
+    const previousScore = previousScoreRef.current;
 
-    return () => {
-      clientSocketService.off("item_picked_up", onPickUp);
-    };
-  }, []);
+    // Play pickup sound if score changed (increase or decrease, indicating a resource was collected)
+    if (currentScore !== previousScore) {
+      playPickUpSound();
+    }
+
+    // Update the previous score reference
+    previousScoreRef.current = currentScore;
+  }, [inventoryData.totalScore]);
 
   useEffect(() => {
     const tick = () => {
