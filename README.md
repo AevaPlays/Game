@@ -15,6 +15,9 @@ npm install
 npm run build
 
 npm start
+
+#If there are any issues regarding the howl library, type the following command after npm install
+npm install howler
 ```
 
 ## What the game is

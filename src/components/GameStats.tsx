@@ -1,5 +1,3 @@
-// src/components/GameStats.tsx
-
 import React, { useState, useEffect } from "react";
 import { FpsData, StatsService } from "../frontend/services/StatsService";
 import { CharacterType } from "../shared/types/PlayerTypes";
@@ -75,7 +73,6 @@ export const GameStats: React.FC<GameStatsProps> = ({
       <div>
         <div style={{ fontSize: "12px", opacity: 0.7 }}>Character</div>
         <div style={{ fontSize: "18px", fontWeight: "bold" }}>{selectedCharacter}</div>
-        <div style={{ fontSize: "10px", opacity: 0.7 }}>{selectedCharacter?.charAt(0)}</div>
       </div>
       {notification && (
         <div style={{

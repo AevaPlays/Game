@@ -137,6 +137,7 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
     position: "relative",
   };
 
+  // Menu UI
   return (
     <div
       style={{
@@ -145,7 +146,12 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
         left: 0,
         width: "100vw",
         height: "100vh",
-        background: "rgba(0, 0, 0, 0.7)",
+        minWidth: "100vw",
+        minHeight: "100vh",
+        background:
+          step === "mode"
+            ? "url('/images/Tilesets/MainMenu.jpg') center/cover no-repeat"
+            : "#5555",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -153,56 +159,103 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
       }}
     >
       {step === "mode" && (
-        <div style={basePopupStyle}>
-          <h1 aria-label="Bramble and Bounty" style={{ color: "#228B22" }}>
-            <span aria-hidden="true" style={{ marginRight: 8 }}>
-              🌲🧺
-            </span>
-            Bramble and Bounty
-          </h1>
-          <div style={{ display: "flex", flexDirection: "column", gap: "20px", marginTop: "40px" }}>
-            <button
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: "20px",
+          }}
+        >
+          {/* Title Box */}
+          <div
+            style={{
+              background: "rgba(0,0,0,0.7)",
+              padding: "20px 40px",
+              borderRadius: "10px",
+              boxShadow: "0 4px 10px rgba(0,0,0,0.5)",
+              textAlign: "center",
+            }}
+          >
+            <h1
+              aria-label="Bramble and Bounty"
               style={{
-                padding: "25px 90px",
-                background: "#00aa00",
-                color: "white",
-                border: "none",
-                borderRadius: "6px",
-                fontSize: "25px",
-                cursor: "pointer",
-              }}
-              onClick={() => {
-                setMode("host");
-                setTakenCharacters([]); // Hosts start with no taken characters
-                setJoinError(""); // Clear any errors
-                setStep("select");
+                color: "#228B22",
+                fontSize: "50px",
               }}
             >
-              Host Game
-            </button>
-            <button
+              <span aria-hidden="true" style={{ marginRight: 8 }}>
+                🌲🧺
+              </span>
+              Bramble and Bounty
+            </h1>
+          </div>
+
+          {/* Smaller Menu Box */}
+          <div
+            style={{
+              background: "rgba(0,0,0,0.7)",
+              padding: "40px",
+              borderRadius: "10px",
+            }}
+          >
+            <div
               style={{
-                padding: "25px 90px",
-                background: "#0077cc",
-                color: "white",
-                border: "none",
-                borderRadius: "6px",
-                fontSize: "25px",
-                cursor: "pointer",
-              }}
-              onClick={() => {
-                setMode("join");
-                setStep("join");
+                display: "flex",
+                flexDirection: "column",
+                gap: "77px",
+                alignItems: "center",
               }}
             >
-              Join Game
-            </button>
+              <button
+                style={{
+                  padding: "30px 110px",
+                  background: "#00aa00",
+                  color: "white",
+                  border: "none",
+                  borderRadius: "6px",
+                  fontSize: "30px",
+                  cursor: "pointer",
+                }}
+                onClick={() => {
+                  setMode("host");
+                  setTakenCharacters([]);
+                  setJoinError("");
+                  setStep("select");
+                }}
+              >
+                Host Game
+              </button>
+
+              <button
+                style={{
+                  padding: "30px 110px",
+                  background: "#0077cc",
+                  color: "white",
+                  border: "none",
+                  borderRadius: "6px",
+                  fontSize: "30px",
+                  cursor: "pointer",
+                }}
+                onClick={() => {
+                  setMode("join");
+                  setStep("join");
+                }}
+              >
+                Join Game
+              </button>
+            </div>
           </div>
         </div>
       )}
 
       {step === "join" && (
-        <div style={basePopupStyle}>
+        <div
+          style={{
+            ...basePopupStyle,
+            background: "rgba(0,0,0,0.5)",
+          }}
+        >
           <h2>Join Game</h2>
           <p>Please enter the room code below:</p>
           <input
@@ -268,7 +321,7 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
               }}
               onClick={() => {
                 if (roomCode.trim()) {
-                  setJoinError(""); // Clear any previous errors
+                  setJoinError("");
                   clientSocketService.getRoomInfo(roomCode);
                 }
               }}
@@ -281,17 +334,12 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
       )}
 
       {step === "select" && (
-        <div style={basePopupStyle}>
-          <div
-            style={{
-              position: "absolute",
-              top: "10px",
-              left: "10px",
-              background: "#111",
-              padding: "6px 12px",
-              borderRadius: "6px",
-            }}
-          ></div>
+        <div
+          style={{
+            ...basePopupStyle,
+            background: "rgba(0,0,0,0.5)",
+          }}
+        >
           <h2>Choose Your Character</h2>
           <p>Select who you want to play as:</p>
           {joinError && (
@@ -396,8 +444,8 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
             }}
             onClick={() => {
               if (selectedCharacter && mode) {
-                setJoinError(""); // Clear any previous errors
-                attemptedCharacterRef.current = selectedCharacter; // Track the character we're trying to join with
+                setJoinError("");
+                attemptedCharacterRef.current = selectedCharacter;
                 clientSocketService.joinGame({
                   mode,
                   characterType: selectedCharacter,
@@ -415,12 +463,8 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
       {step === "lobby" && (
         <div
           style={{
-            textAlign: "center",
-            background: "rgba(0, 0, 0, 0.8)",
-            padding: "30px",
-            borderRadius: "12px",
-            width: "100%",
-            maxWidth: "450px",
+            ...basePopupStyle,
+            background: "rgba(0,0,0,0.5)",
           }}
         >
           <div
@@ -451,11 +495,24 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
               </>
             )}
           </p>
-          <div style={{ margin: "20px 0", textAlign: "left" }}>
-            <h4>Players in lobby:</h4>
-            <ul style={{ listStyle: "none", padding: 0 }}>
+          <div
+            style={{
+              margin: "20px 0",
+              textAlign: "left",
+              background: "#111",
+              padding: "15px",
+              borderRadius: "8px",
+              height: "30vh",
+              width: "60vw",
+              maxWidth: "400px",
+            }}
+          >
+            <h3 style={{ marginBottom: "10px", borderBottom: "1px solid #333", paddingBottom: "5px" }}>
+              Players in lobby:
+            </h3>
+            <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
               {players.map((player, index) => (
-                <li key={player.id} style={{ padding: "5px 0" }}>
+                <li key={player.id} style={{ padding: "5px 0", color: "white" }}>
                   {index + 1}. {player.charactername} {index === 0 ? "(Host)" : ""}
                 </li>
               ))}

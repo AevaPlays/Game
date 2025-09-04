@@ -375,29 +375,26 @@ export const MainGameComponent: React.FC = () => {
     <div
       ref={rootRef}
       style={{
-        backgroundImage: "url('/images/TileSets/Water.png')",
-        backgroundSize: "contain",
-        backgroundRepeat: "no-repeat",
-        backgroundPosition: "center",
         minHeight: "100vh",
         padding: "20px",
         color: "white",
+        display: "flex",
+        justifyContent: "center",
+        alignItems: "flex-start",
       }}
     >
       <div
         style={{
           display: "flex",
-          justifyContent: "space-between",
+          flexDirection: "row",
           alignItems: "flex-start",
-          gap: "20px",
-          position: "relative",
-          padding: "20px",
-          borderRadius: "8px",
-          flexWrap: "wrap",
+          gap: "35px",
         }}
       >
-        <Inventory inventory={inventoryData.inventory} totalScore={inventoryData.totalScore} />
-        {/*Connection*/}
+        <div style={{ flexShrink: 0, marginTop: "235px" }}>
+          <Inventory inventory={inventoryData.inventory} totalScore={inventoryData.totalScore} />
+        </div>
+
         <div
           style={{
             display: "flex",
@@ -405,14 +402,19 @@ export const MainGameComponent: React.FC = () => {
             alignItems: "center",
             position: "relative",
             zIndex: 1,
+            flexShrink: 0,
           }}
         >
-          <h1 aria-label="Bramble and Bounty" style={{ color: "#228B22" }}>
+          <h1
+            aria-label="Bramble and Bounty"
+            style={{ color: "#228B22", transform: "translateY(-30px)" }}
+          >
             <span aria-hidden="true" style={{ marginRight: 8 }}>
               🌲🧺
             </span>
             Bramble and Bounty
           </h1>
+
           <div
             style={{
               padding: "5px 10px",
@@ -421,11 +423,21 @@ export const MainGameComponent: React.FC = () => {
               borderRadius: "5px",
               fontSize: "14px",
               marginBottom: "10px",
+              transform: "translateY(-30px)",
             }}
           >
             {isConnected ? "🟢 Connected" : "🔴 Disconnected"} - {selectedCharacter}
           </div>
-          <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+
+          <div
+            style={{
+              display: "flex",
+              gap: "10px",
+              alignItems: "center",
+              transform: "translateY(-30px)",
+              marginBottom: "10px",
+            }}
+          >
             {mode === "host" && (
               <button
                 onClick={handleStart}
@@ -473,15 +485,32 @@ export const MainGameComponent: React.FC = () => {
               ⏹️ Quit
             </button>
           </div>
-          {/* Stats */}
-          <GameStats
-            stats={stats}
-            elapsedTime={elapsedTime}
-            isPaused={isPaused}
-            selectedCharacter={selectedCharacter}
-            formatTime={formatTime}
+
+          <div style={{ transform: "translateY(-30px)", marginBottom: "-10px" }}>
+            <GameStats
+              stats={stats}
+              elapsedTime={elapsedTime}
+              isPaused={isPaused}
+              selectedCharacter={selectedCharacter}
+              formatTime={formatTime}
+            />
+          </div>
+
+          <div
+            style={{
+              position: "absolute",
+              width: "870px",
+              height: "640px",
+              top: "235px",
+              backgroundImage: "url('/images/TileSets/Water.png')",
+              backgroundSize: "cover",
+              backgroundRepeat: "no-repeat",
+              backgroundPosition: "center",
+              borderRadius: "8px",
+              zIndex: 0,
+            }}
           />
-          {/* Game canvas */}
+
           <div
             ref={containerRef}
             id="game-container"
@@ -490,16 +519,18 @@ export const MainGameComponent: React.FC = () => {
               width: "828px",
               height: "598px",
               marginTop: "10px",
-              border: "3px solid #555",
-              borderRadius: "8px",
-              boxShadow: "0 4px 12px rgba(0,0,0,0.5)",
-              zIndex: 2,
+              boxShadow: "0 3px 12px rgba(0,0,0,0.5)",
+              border: "none",
+              zIndex: 1,
             }}
           />
         </div>
-        {/* Leaderboard */}
-        <Leaderboard entries={leaderboardData} />
+
+        <div style={{ flexShrink: 0, marginTop: "235px" }}>
+          <Leaderboard entries={leaderboardData} />
+        </div>
       </div>
     </div>
   );
 };
+

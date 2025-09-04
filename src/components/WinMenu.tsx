@@ -30,12 +30,12 @@ const WinMenu: React.FC<WinMenuProps> = ({
         top: "50%",
         left: "50%",
         transform: "translate(-50%, -50%)",
-        backgroundColor: "rgba(0, 0, 0, 0.85)",
+        backgroundColor: "#3333",
         padding: "40px",
         borderRadius: "15px",
         textAlign: "center",
         zIndex: 10,
-        boxShadow: "0 0 20px rgba(255, 255, 255, 0.25)",
+        boxShadow: "0 0 20px rgba(0, 0, 0, 0.3)",
         width: "400px",
       }}
     >
@@ -61,7 +61,7 @@ const WinMenu: React.FC<WinMenuProps> = ({
               key={player.id}
               style={{
                 padding: "8px",
-                backgroundColor: player.id === winnerId ? "#444" : "transparent",
+                backgroundColor: player.id === winnerId ? "#555" : "transparent",
                 borderRadius: "5px",
                 marginBottom: "5px",
                 fontWeight: player.id === winnerId ? "bold" : "normal",

@@ -13,19 +13,19 @@ interface InventoryProps {
 
 const inventoryContainerStyle: React.CSSProperties = {
   width: "220px",
-  backgroundColor: "#1e1e1e",
+  backgroundColor: "#333",
   borderRadius: "8px",
   padding: "20px",
   color: "#e5e7eb",
   fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
-  border: "1px solid #3a5a52",
+  border: "1px solid #111",
   boxShadow: "0 4px 8px rgba(0, 0, 0, 0.2)",
 };
 
 const inventoryTitleStyle: React.CSSProperties = {
   marginTop: 0,
   textAlign: "center",
-  borderBottom: "1px solid #3a5a52",
+  borderBottom: "1px solid #6666",
   paddingBottom: "10px",
   fontSize: "1.5rem",
   color: "white",
