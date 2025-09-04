@@ -74,7 +74,7 @@ export const MainGameComponent: React.FC = () => {
       volume: 0.5,
       html5: true,
     });
-    
+
     // PickUpSound is now correctly initialized here
     pickUpSoundRef.current = new Howl({
       src: [PickUpSound],
@@ -181,6 +181,7 @@ export const MainGameComponent: React.FC = () => {
     };
   }, []);
 
+  // Separate useEffect for audio control to avoid recreating game services
   useEffect(() => {
     // Control game theme music based on isRunning and isPaused states
     if (isRunning && !isPaused) {
@@ -188,7 +189,9 @@ export const MainGameComponent: React.FC = () => {
     } else {
       stopThemeMusic();
     }
+  }, [isRunning, isPaused]);
 
+  useEffect(() => {
     if (isMenuOpen || !containerRef.current || !rootRef.current) return;
 
     setupGameContainer(containerRef.current, { width: 828, height: 598 });
@@ -244,7 +247,7 @@ export const MainGameComponent: React.FC = () => {
       statsServiceRef.current?.stopMeasuring();
       gameLoopServiceRef.current?.stop();
     };
-  }, [isMenuOpen, sendInputCallback, isRunning, isPaused]);
+  }, [isMenuOpen, sendInputCallback]);
 
   // New useEffect to handle item pickup sound
   useEffect(() => {
@@ -550,7 +553,12 @@ export const MainGameComponent: React.FC = () => {
             >
               {isPaused ? "⏯️ Resume" : "⏸️ Pause"}
             </button>
-            <RestartButton mode={mode} isWin={isWin} selectedCharacter={selectedCharacter} />
+            <RestartButton
+              mode={mode}
+              isWin={isWin}
+              selectedCharacter={selectedCharacter}
+              onButtonClick={playButtonSound}
+            />
             <button
               onClick={handleQuit}
               disabled={!isRunning}

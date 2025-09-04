@@ -6,11 +6,18 @@ interface RestartButtonProps {
   mode: "host" | "join" | null;
   isWin: boolean;
   selectedCharacter: CharacterType | null;
+  onButtonClick: () => void;
 }
 
-const RestartButton: React.FC<RestartButtonProps> = ({ mode, isWin, selectedCharacter }) => {
+const RestartButton: React.FC<RestartButtonProps> = ({
+  mode,
+  isWin,
+  selectedCharacter,
+  onButtonClick,
+}) => {
   // Handler for the restart button (only host can restart)
   const handleRestart = () => {
+    onButtonClick();
     if (isWin) return;
     if (!selectedCharacter) return;
 
