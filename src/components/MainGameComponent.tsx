@@ -83,6 +83,8 @@ export const MainGameComponent: React.FC = () => {
     setWinnerId(null); // Reset winner ID
     setWinnerScore(null); // Reset winner score
     setPlayers([]); // Reset players state
+    setInventoryData({ inventory: [], totalScore: 0 }); // Reset inventory state
+    setLeaderboardData([]); // Reset leaderboard state
     setMenuStep("mode");
     setIsMenuOpen(true);
   }, []); // Empty dependency array, this function is stable
@@ -233,7 +235,9 @@ export const MainGameComponent: React.FC = () => {
   const handleQuit = () => {
     if (isRunning && selectedCharacter) {
       clientSocketService.emitGameQuit();
-      
+
+      setInventoryData({ inventory: [], totalScore: 0 });
+      setLeaderboardData([]);
     }
   };
 
@@ -281,6 +285,10 @@ export const MainGameComponent: React.FC = () => {
       }
       setIsRunning(false);
       setIsPaused(false);
+
+      // Clear UI state when game ends
+      setInventoryData({ inventory: [], totalScore: 0 });
+      setLeaderboardData([]);
     };
 
     clientSocketService.onGameWin(onGameWin);
