@@ -354,7 +354,7 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
           >
             <h3 style={{ marginBottom: '10px', fontWeight: 'bold' }}>Objective</h3>
             <p style={{ marginBottom: '40px' }}>
-              Collect resources to score points. The game ends after <strong>2 minutes</strong>, 
+              Collect resources to score points. Beware of the evil mushrooms, they deduct your points. The game ends after <strong>2 minutes</strong>, 
               or immediately if a player reaches <strong>100 points</strong>. The winner is the 
               player with the <strong>highest score</strong>.
             </p>
