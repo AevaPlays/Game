@@ -1,5 +1,4 @@
-# Multiplayer DOM Resource-Gathering Game 🎮
-
+# Multiplayer DOM Resource-Gathering Game 🍎💰🍄
 A small real-time browser multiplayer resource-gathering game for 2–4 players. The game uses DOM elements only (no canvas), runs a requestAnimationFrame-based render loop, and synchronizes state between clients and a Node WebSocket server.
 
 ## Quickstart — clone, install, run ⚡
@@ -20,7 +19,7 @@ npm start
 npm install howler
 ```
 
-## What the game is
+## What the game is 🎮
 
 - Type: real-time, simultaneous multiplayer resource-gathering arena.
 - Players: 2–4 human players, each in their own browser.
