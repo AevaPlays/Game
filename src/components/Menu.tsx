@@ -16,7 +16,7 @@ interface Character {
 }
 
 export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialStep = "mode" }) => {
-  const [step, setStep] = useState<"mode" | "join" | "select" | "lobby">(initialStep);
+  const [step, setStep] = useState<"mode" | "join" | "select" | "lobby" | "help">(initialStep);
   const [selectedCharacter, setSelectedCharacter] = useState<CharacterType | null>(null);
   const [mode, setMode] = useState<"host" | "join" | null>(null);
   const [roomCode, setRoomCode] = useState<string>("");
@@ -173,6 +173,14 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
       clientSocketService.emitProceedToGame();
     }
   };
+  
+  const handleShowHelp = () => {
+    setStep('help');
+  };
+
+  const handleCloseHelp = () => {
+    setStep('mode');
+  };
 
   const basePopupStyle: React.CSSProperties = {
     background: "#222",
@@ -253,7 +261,7 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
               style={{
                 display: "flex",
                 flexDirection: "column",
-                gap: "77px",
+                gap: "20px",
                 alignItems: "center",
               }}
             >
@@ -269,8 +277,8 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
                 }}
                 onClick={() => {
                   playButtonSound();
-                playMusic(); // Start music on user interaction
-                setMode("host");
+                  playMusic();
+                  setMode("host");
                   setTakenCharacters([]);
                   setJoinError("");
                   setStep("select");
@@ -291,18 +299,99 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
                 }}
                 onClick={() => {
                   playButtonSound();
-                playMusic(); // Start music on user interaction
+                  playMusic(); // Start music on user interaction
                   setMode("join");
                   setStep("join");
                 }}
               >
                 Join Game
               </button>
+              <button
+                style={{
+                  padding: "30px 105px",
+                  background: "#555",
+                  color: "white",
+                  border: "none",
+                  borderRadius: "6px",
+                  fontSize: "30px",
+                  cursor: "pointer",
+                }}
+                onClick={() => {
+                  playButtonSound();
+                  playMusic();
+                  handleShowHelp();
+                }}
+              >
+                How to play
+              </button>
             </div>
           </div>
         </div>
       )}
+      {step === 'help' && (
+        <div
+          style={{
+            minWidth: "828px",
+            maxWidth: "828px",
+            minHeight: "576px",
+            maxHeight: "576px",
+            padding: '40px',
+            borderRadius: '12px',
+            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.6)',
+            background: 'rgba(0,0,0,0.5)',
+            justifyContent: 'flex-start',
+            overflow: 'hidden',
+            wordWrap: 'break-word',
+          }}
+        >
+          <h1 style={{ marginBottom: '20px' }}>How to Play</h1>
+          <div
+            style={{
+              overflowY: 'auto',
+              maxHeight: '400px',
+              paddingRight: '15px',
+            }}
+          >
+            <h3 style={{ marginBottom: '10px', fontWeight: 'bold' }}>Objective</h3>
+            <p style={{ marginBottom: '40px' }}>
+              Collect resources to score points. The game ends after <strong>2 minutes</strong>, 
+              or immediately if a player reaches <strong>100 points</strong>. The winner is the 
+              player with the <strong>highest score</strong>.
+            </p>
 
+            <h3 style={{ marginBottom: '10px', fontWeight: 'bold' }}>Game Setup</h3>
+            <p style={{ marginBottom: '10px' }}><strong>Players:</strong> 2–4</p>
+            <p style={{ marginBottom: '10px' }}><strong>Join a Game:</strong></p>
+            <p style={{ marginBottom: '10px' }}>• <strong>Host:</strong> Create a room and share the code with friends.</p>
+            <p style={{ marginBottom: '10px' }}>• <strong>Joiner:</strong> Enter the host’s code to join.</p>
+            <p style={{ marginBottom: '40px' }}><strong>Characters:</strong> Choose any character (all are mechanically equal).</p>
+
+            <h3 style={{ marginBottom: '10px', fontWeight: 'bold' }}>Controls</h3>
+            <p style={{ marginBottom: '10px' }}>Move your character using the <strong>wasd or the arrow keys</strong>.</p>
+            <p style={{ marginBottom: '10px' }}>All players can: <strong>Pause, Resume, Quit</strong>.</p>
+            <p style={{ marginBottom: '40px' }}>The host can also: <strong>Start</strong> and <strong>Restart</strong> the game.</p>
+          </div>
+          <button
+            style={{
+              marginTop: '45px',
+              padding: '12px 32px',
+              background: '#555',
+              color: 'white',
+              border: 'none',
+              borderRadius: '6px',
+              fontSize: '20px',
+              fontWeight: 'bold',
+              cursor: 'pointer',
+            }}
+            onClick={() => {
+              playButtonSound();
+              handleCloseHelp();
+            }}
+          >
+            Back
+          </button>
+        </div>
+      )}
       {step === "join" && (
         <div
           style={{
@@ -344,7 +433,7 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
               {joinError}
             </div>
           )}
-          <div style={{ display: "flex", gap: "20px", marginTop: "30px" }}>
+          <div style={{ display: "flex", gap: "20px", marginTop: "45px" }}>
             <button
               style={{
                 padding: "12px 32px",
