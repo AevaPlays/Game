@@ -149,9 +149,7 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
         minWidth: "100vw",
         minHeight: "100vh",
         background:
-          step === "mode"
-            ? "url('/images/Tilesets/MainMenu.jpg') center/cover no-repeat"
-            : "#5555",
+          step === "mode" ? "url('/images/TileSets/MainMenu.jpg') center/cover no-repeat" : "#5555",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -507,7 +505,9 @@ export const MenuContainer: React.FC<MenuContainerProps> = ({ onStart, initialSt
               maxWidth: "400px",
             }}
           >
-            <h3 style={{ marginBottom: "10px", borderBottom: "1px solid #333", paddingBottom: "5px" }}>
+            <h3
+              style={{ marginBottom: "10px", borderBottom: "1px solid #333", paddingBottom: "5px" }}
+            >
               Players in lobby:
             </h3>
             <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>

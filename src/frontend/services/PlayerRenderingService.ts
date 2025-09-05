@@ -41,7 +41,7 @@ export class PlayerRenderingService {
   public updatePlayerState(players: Player[]): void {
     this.playersState.clear();
     players.forEach((player) => {
-      this.playersState.set(player.id, { ...player }); // Deep copy to avoid reference issues
+      this.playersState.set(player.id, { ...player });
     });
   }
 
