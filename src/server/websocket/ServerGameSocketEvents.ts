@@ -222,7 +222,7 @@ export function registerServerGameSocketEvents(io: Server): void {
               resources: resourceLogicService.getActiveResources(),
             });
           }
-        }, 4000);
+        }, 2000);
         room.resourceSpawnLoopStarted = true;
       }
 

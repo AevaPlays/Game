@@ -42,7 +42,7 @@ const RestartButton: React.FC<RestartButtonProps> = ({
         cursor: isWin ? "not-allowed" : "pointer",
       }}
     >
-      🔄 Restart
+      🔄 Reset
     </button>
   );
 };
